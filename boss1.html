@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>BOSS1 Trading Bot &amp; Academy · DAGBO SIGNAL</title>
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="dagbo.css">
+<script src="dagbo-resilience.js"></script>
+<script>(function(){try{var s=JSON.parse(localStorage.getItem('dagbo_settings'))||{};document.documentElement.setAttribute('data-theme',s.theme==='light'?'light':'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}})();</script>
+<style>
+body{background:var(--dg-bg);color:var(--dg-text)}
+.edu{max-width:900px;margin:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 16px 110px}
+.edu-hero,.edu-panel,.lesson{background:var(--dg-card);border:1px solid var(--dg-line);border-radius:12px}
+.edu-hero{padding:20px;margin:14px 0}.edu-kicker{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--dg-green)}
+.edu h1{font-size:28px;line-height:1.1;margin:9px 0}.edu h2{font-size:18px;margin:0 0 8px}.edu h3{font-size:14px;margin:0}
+.edu-muted{font-size:13px;line-height:1.6;color:var(--dg-text-2)}
+.edu-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.edu-stat{padding:11px;border:1px solid var(--dg-line);border-radius:12px;background:var(--dg-inset)}.edu-stat b{font-family:var(--dg-mono);font-size:20px;display:block;color:var(--dg-green)}.edu-stat span{font-size:10px;color:var(--dg-text-2)}
+.edu-search{width:100%;box-sizing:border-box;background:var(--dg-inset);border:1px solid var(--dg-line);border-radius:12px;color:var(--dg-text);padding:13px;font:inherit;margin:10px 0}
+.edu-tabs{display:flex;gap:7px;overflow:auto;padding:3px 0 9px;scrollbar-width:none}.edu-tabs button{white-space:nowrap;border:1px solid var(--dg-line);border-radius:999px;background:var(--dg-card);color:var(--dg-text-2);padding:8px 13px;font-size:12px;font-weight:600;cursor:pointer}.edu-tabs button.active{background:var(--dg-green);color:#000000;border-color:var(--dg-green);font-weight:700}
+.edu-tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.edu-link{display:inline-block;text-decoration:none;color:var(--dg-text);background:var(--dg-inset);border:1px solid var(--dg-line);border-radius:12px;padding:10px 14px;font-size:12px;font-weight:600}
+.edu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lesson{padding:14px;min-width:0}.lesson .meta{font-size:10px;letter-spacing:.08em;color:var(--dg-green);font-weight:700}.lesson h3{margin:7px 0;font-size:14px}.lesson p{font-size:12px;line-height:1.5;color:var(--dg-text-2);margin:0 0 10px}.lesson details{border-top:1px solid var(--dg-line);padding-top:9px}.lesson summary{font-size:11px;font-weight:700;cursor:pointer}.lesson .detail{font-size:12px;line-height:1.55;color:var(--dg-text-2);padding-top:9px}.lesson .detail b{color:var(--dg-text)}.lesson .detail p{margin:6px 0}.edu-callout{border-left:3px solid var(--dg-green);padding:10px 12px;background:var(--dg-inset);border-radius:0 12px 12px 0;margin:12px 0;font-size:12px;line-height:1.55}
+.chart-demo{background:#060606;border:1px solid var(--dg-line);border-radius:12px;padding:10px;margin:12px 0}.chart-demo svg{width:100%;height:auto;display:block}.chart-caption{color:#AAAAAA;font-size:10px;margin-top:5px}
+.edu-empty{display:none;padding:20px;text-align:center;color:var(--dg-text-2);font-size:13px}
+.howto{padding:14px;margin:14px 0}.howto-intro{font-size:13px;line-height:1.6;color:var(--dg-text-2)}
+.howto-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.howto-step{border:1px solid var(--dg-line);border-radius:12px;padding:12px;min-width:0;background:var(--dg-inset)}
+.howto-step .step-no{font-size:10px;letter-spacing:.08em;font-weight:700;color:var(--dg-green)}
+.howto-step h3{font-size:14px;margin:6px 0}.howto-step p{font-size:12px;line-height:1.55;color:var(--dg-text-2);margin:6px 0}
+.howto-step a{display:inline-block;margin-top:5px;color:var(--dg-text);font-size:11px;font-weight:700;text-decoration:none;border:1px solid var(--dg-line);border-radius:12px;padding:8px 10px;background:var(--dg-card)}
+.howto-flow{padding:12px;border-radius:12px;background:var(--dg-inset);border:1px solid var(--dg-line);margin:9px 0;font-size:12px;line-height:1.6}
+@media(max-width:430px){.howto-grid{grid-template-columns:1fr}}
+
+.quiz-wrap{padding:14px;margin:14px 0}.quiz-card{border:1px solid var(--dg-line);border-radius:12px;padding:12px;margin:10px 0;background:var(--dg-inset)}
+.quiz-q{font-size:13px;font-weight:700;line-height:1.45;margin:0 0 9px}.quiz-options{display:grid;gap:7px}
+.quiz-option{width:100%;text-align:left;border:1px solid var(--dg-line);border-radius:12px;background:var(--dg-card);color:var(--dg-text);padding:10px;font:inherit;font-size:12px;cursor:pointer}
+.quiz-option:disabled{opacity:1;cursor:default}.quiz-option.correct{border-color:#00FF88;background:rgba(0,255,136,.12)}.quiz-option.wrong{border-color:#FF4444;background:rgba(255,68,68,.12)}
+.quiz-feedback{display:none;font-size:12px;line-height:1.55;color:var(--dg-text-2);margin:9px 0 0}.quiz-score{font-size:12px;font-weight:700;margin:8px 0;color:var(--dg-text)}
+.edu-visual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.edu-visual{background:#060606;border:1px solid var(--dg-line);border-radius:12px;padding:10px;min-width:0}
+.edu-visual h3{color:#FFFFFF;font-size:12px;margin:0 0 5px}.edu-visual p{color:#AAAAAA;font-size:10px;line-height:1.5;margin:5px 0 0}
+.edu-visual svg{width:100%;height:auto;display:block}
+@media(max-width:430px){.edu-visual-grid{grid-template-columns:1fr}}
+
+@media(max-width:430px){.edu-grid{grid-template-columns:1fr}.edu h1{font-size:26px}}
+@media(pointer:coarse){.edu-search,.dbot-input,.dbot-select{font-size:16px}}
+
+/* BOSS1 Visual Trading Bot (Deriv DBot-inspired workspace) */
+.edu.is-bot-wide{max-width:1180px}
+.dbot-tabs{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:4px;background:var(--dg-inset);border:1px solid var(--dg-line);border-radius:10px;margin:14px 0 16px}
+.dbot-tab{flex:none;white-space:nowrap;border:0;border-radius:7px;background:transparent;color:var(--dg-text-2);padding:9px 15px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:40px;transition:background .15s ease,color .15s ease}
+.dbot-tab:hover{color:var(--dg-text)}
+.dbot-tab.is-active{background:var(--dg-card);color:var(--dg-text);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.dbot-tab:focus-visible,.dbot-btn:focus-visible,.dbot-tpl:focus-visible,.dbot-input:focus-visible,.dbot-select:focus-visible{outline:2px solid var(--dg-green);outline-offset:2px}
+.dbot-pane{display:none}.dbot-pane.is-active{display:block}
+.dbot-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:var(--dg-card);border:1px solid var(--dg-line);border-radius:12px;margin-bottom:14px}
+.dbot-toolbar-left{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dbot-title{font-size:16px;font-weight:700;margin:0;color:var(--dg-text)}
+.dbot-sub{font-size:12px;color:var(--dg-text-2);font-variant-numeric:tabular-nums}
+.dbot-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dbot-btn{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 16px;border-radius:8px;border:1px solid var(--dg-line);background:var(--dg-inset);color:var(--dg-text);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:transform .12s ease,opacity .15s ease,background .15s ease}
+.dbot-btn:active{transform:scale(.98)}
+.dbot-btn--run{background:#16a34a;border-color:#16a34a;color:#ffffff}
+.dbot-btn--run:hover{background:#15803d}
+.dbot-btn--stop{background:#dc2626;border-color:#dc2626;color:#ffffff}
+.dbot-btn--stop:hover{background:#b91c1c}
+.dbot-btn--ghost{background:transparent;color:var(--dg-text-2)}
+.dbot-btn--ghost:hover{color:var(--dg-text);background:var(--dg-inset)}
+.dbot-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.85fr);gap:14px;align-items:start}
+@media(max-width:920px){.dbot-layout{grid-template-columns:1fr}}
+.dbot-canvas{position:relative;padding:18px;border-radius:12px;border:1px solid var(--dg-line);background-color:var(--dg-card);background-image:radial-gradient(rgba(148,163,184,.22) 1px,transparent 1px);background-size:18px 18px}
+.dbot-tpl-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.dbot-tpl{white-space:nowrap;min-height:36px;padding:6px 12px;border-radius:7px;border:1px solid var(--dg-line);background:var(--dg-inset);color:var(--dg-text-2);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.dbot-tpl:hover{color:var(--dg-text)}
+.dbot-tpl.is-active{border-color:var(--dg-green);color:var(--dg-text)}
+.dbot-stack{display:flex;flex-direction:column;gap:0;max-width:640px}
+.dbot-block{position:relative;border-radius:10px;border:1px solid var(--dg-line);background:var(--dg-bg);overflow:hidden}
+.dbot-block-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;font-size:13px;font-weight:700;color:#ffffff}
+.dbot-block-head small{font-size:11px;font-weight:500;opacity:.9}
+.dbot-block--params .dbot-block-head{background:#1d4ed8}
+.dbot-block--entry .dbot-block-head{background:#0f766e}
+.dbot-block--risk .dbot-block-head{background:#b45309}
+.dbot-block-body{padding:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:520px){.dbot-block-body{grid-template-columns:1fr}}
+.dbot-connector{display:flex;justify-content:flex-start;padding-left:28px;height:16px;position:relative}
+.dbot-connector::before{content:'';width:2px;height:100%;background:var(--dg-line);display:block}
+.dbot-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.dbot-field--wide{grid-column:1 / -1}
+.dbot-field label{font-size:12px;color:var(--dg-text-2);font-weight:600}
+.dbot-input,.dbot-select{width:100%;box-sizing:border-box;min-height:40px;padding:8px 10px;border-radius:7px;border:1px solid var(--dg-line);background:var(--dg-inset);color:var(--dg-text);font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+.dbot-check{display:flex;align-items:center;gap:8px;min-height:40px;font-size:12px;color:var(--dg-text-2);cursor:pointer}
+.dbot-check input{width:18px;height:18px;accent-color:#16a34a;cursor:pointer}
+.dbot-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.dbot-panel{background:var(--dg-card);border:1px solid var(--dg-line);border-radius:12px;padding:16px;min-width:0}
+.dbot-kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.dbot-kpi{padding:10px 12px;border-radius:8px;background:var(--dg-inset);border:1px solid var(--dg-line)}
+.dbot-kpi span{display:block;font-size:11px;color:var(--dg-text-2)}
+.dbot-kpi strong{display:block;font-family:var(--dg-mono);font-size:19px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums;color:var(--dg-text)}
+.dbot-kpi strong.is-pos{color:#16a34a}
+.dbot-kpi strong.is-neg{color:#dc2626}
+.dbot-spark-wrap{margin-top:12px;padding:10px;border-radius:8px;background:var(--dg-inset);border:1px solid var(--dg-line)}
+.dbot-spark-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--dg-text-2);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.dbot-spark-wrap svg{width:100%;height:78px;display:block}
+.dbot-side-tabs{display:flex;gap:4px;background:var(--dg-inset);border-radius:8px;padding:3px;margin-bottom:10px}
+.dbot-side-tab{flex:1;min-height:36px;border:0;border-radius:6px;background:transparent;color:var(--dg-text-2);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.dbot-side-tab.is-active{background:var(--dg-card);color:var(--dg-text)}
+.dbot-table-wrap{overflow-x:auto;max-height:310px;overflow-y:auto}
+.dbot-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.dbot-table th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--dg-line);color:var(--dg-text-2);font-weight:600;white-space:nowrap;position:sticky;top:0;background:var(--dg-card)}
+.dbot-table th.num,.dbot-table td.num{text-align:right;font-family:var(--dg-mono)}
+.dbot-table td{padding:8px 6px;border-bottom:1px solid var(--dg-line);color:var(--dg-text);white-space:nowrap}
+.dbot-table tr.is-win td.res{color:#16a34a;font-weight:700}
+.dbot-table tr.is-loss td.res{color:#dc2626;font-weight:700}
+.dbot-empty{padding:22px 10px;text-align:center;color:var(--dg-text-2);font-size:12px;line-height:1.5}
+.dbot-log{max-height:310px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-family:var(--dg-mono);font-size:11px;line-height:1.45}
+.dbot-log-row{padding:7px 9px;border-radius:6px;background:var(--dg-inset);color:var(--dg-text-2)}
+.dbot-log-row b{color:var(--dg-text)}
+.dbot-note{font-size:12px;color:var(--dg-text-2);line-height:1.5;margin:10px 0 0}
+.dbot-preset-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--dg-line)}
+.dbot-preset-status{font-size:12px;color:var(--dg-text-2)}
+@media(prefers-reduced-motion:reduce){.dbot-btn,.dbot-tab{transition:none}}
+</style>
+</head>
+<body>
+<main class="edu is-bot-wide" id="bossMain">
+ <div class="dg-top"><div class="dg-brand">◈ DAGBO SIGNAL</div><div class="dg-badge">BOSS1 BOT</div></div>
+
+ <nav class="dbot-tabs" role="tablist" aria-label="BOSS1 workspace sections">
+  <button type="button" class="dbot-tab is-active" role="tab" aria-selected="true" data-boss-tab="bot">Bot Builder</button>
+  <button type="button" class="dbot-tab" role="tab" aria-selected="false" data-boss-tab="academy">Trading Academy</button>
+ </nav>
+
+ <section class="dbot-pane is-active" id="bossBotPane" aria-label="BOSS1 visual trading bot builder">
+  <div class="dbot-toolbar">
+   <div class="dbot-toolbar-left">
+    <h1 class="dbot-title">BOSS1 Strategy Bot</h1>
+    <div class="dbot-sub" id="dbotStatusLine">Idle · Practice simulator (no broker orders placed)</div>
+   </div>
+   <div class="dbot-actions">
+    <button type="button" class="dbot-btn dbot-btn--run" id="dbotRunBtn">Run Bot</button>
+    <button type="button" class="dbot-btn dbot-btn--stop" id="dbotStopBtn" style="display:none">Stop Bot</button>
+    <button type="button" class="dbot-btn" id="dbotStepBtn">Run 1 Trade</button>
+    <button type="button" class="dbot-btn dbot-btn--ghost" id="dbotResetBtn">Reset</button>
+   </div>
+  </div>
+
+  <div class="dbot-layout">
+   <div class="dbot-canvas">
+    <div class="dbot-tpl-row" aria-label="Quick bot strategy templates">
+     <button type="button" class="dbot-tpl is-active" data-tpl="trend">Trend Follower</button>
+     <button type="button" class="dbot-tpl" data-tpl="scalp">Scalp Momentum</button>
+     <button type="button" class="dbot-tpl" data-tpl="confluence">Signal Mirror</button>
+     <button type="button" class="dbot-tpl" data-tpl="safe">Conservative Risk</button>
+    </div>
+
+    <div class="dbot-stack">
+     <article class="dbot-block dbot-block--params">
+      <div class="dbot-block-head"><span>1. Trade Parameters</span><small>Market &amp; Stake</small></div>
+      <div class="dbot-block-body">
+       <div class="dbot-field">
+        <label for="botPair">Market / Asset</label>
+        <select id="botPair" class="dbot-select">
+         <option value="EURUSD">EURUSD · Forex</option>
+         <option value="XAUUSD">XAUUSD · Gold</option>
+         <option value="GBPUSD">GBPUSD · Forex</option>
+         <option value="USDJPY">USDJPY · Forex</option>
+         <option value="BTCUSD">BTCUSD · Crypto</option>
+         <option value="US30">US30 · Index</option>
+        </select>
+       </div>
+       <div class="dbot-field">
+        <label for="botTf">Timeframe</label>
+        <select id="botTf" class="dbot-select">
+         <option value="5m">5m · Fast</option>
+         <option value="15m" selected>15m · Standard</option>
+         <option value="1h">1h · Intraday</option>
+         <option value="4h">4h · Swing</option>
+        </select>
+       </div>
+       <div class="dbot-field">
+        <label for="botContract">Contract / Direction</label>
+        <select id="botContract" class="dbot-select">
+         <option value="BOTH">Rise / Fall (BUY &amp; SELL)</option>
+         <option value="BUY">Rise only (BUY)</option>
+         <option value="SELL">Fall only (SELL)</option>
+        </select>
+       </div>
+       <div class="dbot-field">
+        <label for="botStake">Stake per trade ($)</label>
+        <input id="botStake" class="dbot-input" type="number" min="1" max="10000" step="1" value="10">
+       </div>
+      </div>
+     </article>
+
+     <div class="dbot-connector" aria-hidden="true"></div>
+
+     <article class="dbot-block dbot-block--entry">
+      <div class="dbot-block-head"><span>2. Entry Conditions</span><small>When to open</small></div>
+      <div class="dbot-block-body">
+       <div class="dbot-field dbot-field--wide">
+        <label for="botRule">Trigger Rule</label>
+        <select id="botRule" class="dbot-select">
+         <option value="ema_cross">EMA 20 / 50 Trend Crossover</option>
+         <option value="rsi_reversion">RSI Overbought / Oversold Rejection</option>
+         <option value="bos_break">Break of Structure (BOS) Momentum</option>
+         <option value="live_signal">Mirror Latest Live Signal Confluence</option>
+        </select>
+       </div>
+       <div class="dbot-field">
+        <label for="botReward">Reward-to-Risk (TP)</label>
+        <select id="botReward" class="dbot-select">
+         <option value="1.5">1 : 1.5</option>
+         <option value="2" selected>1 : 2.0</option>
+         <option value="2.5">1 : 2.5</option>
+         <option value="3">1 : 3.0</option>
+        </select>
+       </div>
+       <div class="dbot-field">
+        <label for="botPace">Cycle speed</label>
+        <select id="botPace" class="dbot-select">
+         <option value="1800">Fast (1.8s)</option>
+         <option value="3200" selected>Normal (3.2s)</option>
+         <option value="5500">Calm (5.5s)</option>
+        </select>
+       </div>
+      </div>
+     </article>
+
+     <div class="dbot-connector" aria-hidden="true"></div>
+
+     <article class="dbot-block dbot-block--risk">
+      <div class="dbot-block-head"><span>3. Risk &amp; Stop Rules</span><small>Protect balance</small></div>
+      <div class="dbot-block-body">
+       <div class="dbot-field">
+        <label for="botTargetProfit">Take Profit Target ($)</label>
+        <input id="botTargetProfit" class="dbot-input" type="number" min="1" max="100000" step="1" value="50">
+       </div>
+       <div class="dbot-field">
+        <label for="botMaxLoss">Max Loss Stop ($)</label>
+        <input id="botMaxLoss" class="dbot-input" type="number" min="1" max="100000" step="1" value="30">
+       </div>
+       <div class="dbot-field">
+        <label for="botMaxTrades">Max trades per run</label>
+        <input id="botMaxTrades" class="dbot-input" type="number" min="1" max="50" step="1" value="10">
+       </div>
+       <div class="dbot-field">
+        <label for="botSizing">Stake progression</label>
+        <select id="botSizing" class="dbot-select">
+         <option value="fixed" selected>Fixed stake (safest)</option>
+         <option value="step">1.35x recovery cap (max 2 steps)</option>
+        </select>
+       </div>
+       <div class="dbot-field dbot-field--wide">
+        <label class="dbot-check"><input type="checkbox" id="botSaveJournal"> <span>Also save bot trades into Trading Journal when running</span></label>
+       </div>
+      </div>
+     </article>
+    </div>
+
+    <div class="dbot-preset-bar">
+     <button type="button" class="dbot-btn" id="dbotSavePresetBtn">Save Configuration</button>
+     <button type="button" class="dbot-btn dbot-btn--ghost" id="dbotLoadPresetBtn">Reload Saved</button>
+     <span class="dbot-preset-status" id="dbotPresetStatus" aria-live="polite"></span>
+    </div>
+    <p class="dbot-note">Educational strategy simulator styled like a visual trading bot workspace. Uses live quotes from DAGBO when available for price reference and simulated fills when markets are closed. No real broker orders are placed.</p>
+   </div>
+
+   <aside class="dbot-side" aria-label="Bot summary, transactions, and activity log">
+    <section class="dbot-panel">
+     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+      <h2 style="margin:0;font-size:15px">Session Summary</h2>
+      <span class="dbot-sub" id="dbotQuoteRef">Market ref: —</span>
+     </div>
+     <div class="dbot-kpi-grid">
+      <div class="dbot-kpi"><span>Total Profit / Loss</span><strong id="kpiPnl">$0.00</strong></div>
+      <div class="dbot-kpi"><span>Win Rate</span><strong id="kpiWinRate">—</strong></div>
+      <div class="dbot-kpi"><span>Trades (W / L)</span><strong id="kpiCounts">0 (0 / 0)</strong></div>
+      <div class="dbot-kpi"><span>Current Stake</span><strong id="kpiStake">$10.00</strong></div>
+     </div>
+     <div class="dbot-spark-wrap">
+      <div class="dbot-spark-meta"><span>Equity Curve</span><span id="dbotCurveRange">$0.00</span></div>
+      <svg id="dbotSparkline" viewBox="0 0 320 78" preserveAspectRatio="none" role="img" aria-label="Simulated bot equity curve">
+       <line x1="0" y1="39" x2="320" y2="39" stroke="currentColor" stroke-opacity="0.18" stroke-dasharray="4 4"/>
+       <polyline id="dbotSparkPath" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="0,39 320,39"/>
+      </svg>
+     </div>
+    </section>
+
+    <section class="dbot-panel">
+     <div class="dbot-side-tabs" role="tablist" aria-label="Bot output view">
+      <button type="button" class="dbot-side-tab is-active" data-side-tab="tx">Transactions</button>
+      <button type="button" class="dbot-side-tab" data-side-tab="log">Activity Log</button>
+     </div>
+     <div id="dbotTxWrap" class="dbot-table-wrap">
+      <table class="dbot-table" aria-label="Bot trade transactions">
+       <thead><tr><th>Pair</th><th>Dir</th><th class="num">Entry</th><th class="num">Exit</th><th class="num">P/L</th><th>Result</th></tr></thead>
+       <tbody id="dbotTxBody"></tbody>
+      </table>
+      <div class="dbot-empty" id="dbotTxEmpty">No trades run yet. Pick a template or configure your blocks, then press Run Bot.</div>
+     </div>
+     <div id="dbotLogWrap" class="dbot-log" style="display:none" aria-live="polite">
+      <div class="dbot-empty" id="dbotLogEmpty">Activity messages appear here while the bot evaluates entries and risk rules.</div>
+     </div>
+    </section>
+   </aside>
+  </div>
+ </section>
+
+ <div class="dbot-pane" id="bossAcademyPane">
+ <section class="edu-hero">
+  <div class="edu-kicker">LEARN · PRACTISE · BUILD DISCIPLINE</div>
+  <h2 style="font-size:28px;line-height:1.1;margin:9px 0">Trading Education Centre</h2>
+  <p class="edu-muted">A practical trading library for beginners and developing traders. Learn price action, chart patterns, candlesticks, ICT, SMC, indicators, risk management and different trading styles. Every setup needs confirmation; no pattern or strategy guarantees profit.</p>
+  <div class="edu-stats"><div class="edu-stat"><b id="lessonCount">45+</b><span>LESSONS & TOPICS</span></div><div class="edu-stat"><b>6</b><span>LEARNING TRACKS</span></div><div class="edu-stat"><b>1</b><span>RULE: MANAGE RISK</span></div></div>
+  <div class="edu-tools"><a class="edu-link" href="chart.html">Open Trading Chart ↗</a><a class="edu-link" href="signals.html">View Signals ↗</a><a class="edu-link" href="market-heatmap.html">Market Heatmap ↗</a><a class="edu-link" href="journal.html">Trading Journal ↗</a></div>
+ </section>
+ <section class="edu-panel howto" id="howToUseDagbo">
+  <div class="edu-kicker">NEW TRADER? START HERE</div>
+  <h2>How to Use DAGBO SIGNAL</h2>
+  <p class="howto-intro">Follow this walkthrough to understand each page and how the parts of the app work together. You do not need to take a trade every day. Learning, waiting and protecting your balance are part of trading too.</p>
+  <div class="howto-flow"><b>Your trading routine:</b> Check the market → read the news → review a signal → confirm it on the chart → plan your risk → record and review the result.</div>
+  <div class="howto-grid">
+   <article class="howto-step"><div class="step-no">STEP 01 · HOME</div><h3>Start from the Home page</h3><p>Use Home to get familiar with the app and find the main areas. Open the page you need from the app navigation. Home is your starting point, not a command to enter a trade.</p><a href="index.html">Open Home ↗</a></article>
+   <article class="howto-step"><div class="step-no">STEP 02 · NEWS</div><h3>Check important news</h3><p>Open News before trading. Check the event, affected currency, scheduled time and importance. High-impact news can cause fast price moves, wider spreads and slippage. A bias is not a guaranteed prediction.</p><a href="news.html">Open News ↗</a></article>
+   <article class="howto-step"><div class="step-no">STEP 03 · SIGNALS</div><h3>Understand a signal</h3><p>Choose the pair and read the direction, timeframe, entry area, stop-loss (SL), take-profit (TP) and explanation. BUY means the setup expects price to rise; SELL means it expects price to fall. NO TRADE means wait—do not force an entry.</p><p>Check whether the setup is still valid and whether the price has already moved away from its entry. A signal is analysis, not a guaranteed result or an automatic broker order.</p><a href="signals.html">Open Signals ↗</a></article>
+   <article class="howto-step"><div class="step-no">STEP 04 · CHART</div><h3>Confirm it on the Trade Chart</h3><p>Open the same trading pair and timeframe. Read the candles and market structure; use indicators as supporting evidence. Switch pairs or timeframes to compare context. Drawing tools help mark levels and zones—an overlay is a chart annotation, not a broker order.</p><p>Do not enter just because an indicator flashes or a drawing touches price. If the chart does not support the plan, wait.</p><a href="chart.html">Open Trade Chart ↗</a></article>
+   <article class="howto-step"><div class="step-no">STEP 05 · RISK</div><h3>Plan the risk before entry</h3><p>Decide where the idea is invalidated, set your stop-loss and calculate position size using your balance, chosen risk, stop distance and the instrument's contract or pip/tick value. Include spread, commission and possible slippage.</p><p>Never copy another trader's lot size. Do not move a stop farther away just to avoid accepting a loss.</p><a href="settings.html">Review Settings ↗</a></article>
+   <article class="howto-step"><div class="step-no">STEP 06 · JOURNAL</div><h3>Record and review your trade</h3><p>Record the pair, direction, entry, exit, lot size, stop-loss, take-profit and costs accurately. Mark whether it was a win, loss or break-even, then review the reason and a chart screenshot. Keep records honest—do not count a planned signal as a completed broker trade.</p><a href="journal.html">Open Journal ↗</a></article>
+   <article class="howto-step"><div class="step-no">STEP 07 · AI CHAT</div><h3>Ask the AI to explain</h3><p>Ask questions such as “Explain this signal in simple terms”, “What does this FVG mean?” or “Why is this setup invalid?” Share the pair and timeframe for clearer context. Treat AI responses as educational assistance; verify prices and risk on your chart.</p><a href="ai.html">Open AI Chat ↗</a></article>
+   <article class="howto-step"><div class="step-no">STEP 08 · BOSS1 ACADEMY</div><h3>Keep learning and practising</h3><p>Search for a pattern, ICT/SMC concept, indicator or strategy. Open a lesson to read its context, entry idea, invalidation, target planning and failure cases. Study the diagrams and take the quiz. Practise on a demo account before risking real money.</p><a href="#eduLessons">Browse Lessons ↓</a></article>
+  </div>
+  <h3>Example: a careful beginner's trade workflow</h3>
+  <div class="howto-flow"><b>1.</b> Check the calendar and avoid rushing into major news. <b>2.</b> Read a signal and make sure it has not expired or already run away. <b>3.</b> Open the same pair and timeframe on the chart and look for confirmation. <b>4.</b> Set the invalidation point and calculate a suitable lot size. <b>5.</b> If the setup is unclear or the risk is too high, choose NO TRADE. <b>6.</b> If you take the trade, follow your plan and record the actual result in the Journal. <b>7.</b> Review what you did well and what needs improvement.</div>
+  <div class="edu-callout"><b>Important:</b> DAGBO SIGNAL provides analysis and trading tools. Unless a verified broker connection and order confirmation are shown, a signal or journal entry does not mean a live trade was placed with your broker. Always check your broker account for actual orders and executions. No signal, AI answer, indicator or strategy guarantees profit.</div>
+ </section>
+ <section class="edu-panel" style="padding:14px;margin:14px 0">
+  <h2>Find a lesson</h2><p class="edu-muted">Search any pattern, indicator, ICT term or strategy. Choose a track to narrow the library.</p>
+  <input id="eduSearch" class="edu-search" type="search" placeholder="Search: FVG, RSI, double top, breakout..." aria-label="Search lessons">
+  <div class="edu-tabs" id="eduTabs">
+   <button class="active" data-cat="All">All topics</button><button data-cat="Chart Patterns">Chart patterns</button><button data-cat="Candlesticks">Candlesticks</button><button data-cat="ICT / SMC">ICT / SMC</button><button data-cat="Indicators">Indicators</button><button data-cat="Strategies">Strategies</button><button data-cat="Trading Basics">Trading basics</button>
+  </div>
+  <div class="edu-muted" id="eduResultCount" aria-live="polite"></div>
+ </section>
+ <section class="edu-panel" style="padding:14px;margin:14px 0">
+  <h2>How to study each setup</h2>
+  <div class="edu-callout"><b>1. Context:</b> identify trend, range, higher-timeframe direction, session and nearby liquidity.</div>
+  <div class="edu-callout"><b>2. Confirmation:</b> wait for a close, structure shift, retest, volume or another clear trigger. Do not enter just because a shape appears.</div>
+  <div class="edu-callout"><b>3. Risk:</b> place invalidation where the setup is wrong, calculate position size from stop distance and your risk limit, then plan realistic targets.</div>
+  <div class="edu-callout"><b>4. Review:</b> record screenshots, reason, entry, stop, target and result in your Journal. Back-test before risking real money.</div>
+  <div class="chart-demo">
+   <svg viewBox="0 0 340 118" role="img" aria-label="Illustrative price action: higher highs and higher lows in an uptrend">
+    <g stroke="#29384a" stroke-width="1"><path d="M8 20H332M8 55H332M8 90H332"/></g>
+    <path d="M12 91 L48 63 L72 78 L111 42 L137 58 L177 25 L202 42 L241 13 L265 29 L318 8" fill="none" stroke="#4bd49a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#dce7f5" font-size="9"><text x="12" y="111">Higher low</text><text x="242" y="111">Higher high</text></g>
+   </svg><div class="chart-caption">Illustrative uptrend only — price must confirm the structure on the chart you are trading.</div>
+  </div>
+ </section>
+ <div class="edu-grid" id="eduLessons"></div><div class="edu-empty" id="eduEmpty">No lessons match that search. Try another word or category.</div>
+
+ <section class="edu-panel" style="padding:14px;margin:14px 0">
+  <h2>Annotated chart examples</h2>
+  <p class="edu-muted">These are simplified teaching diagrams, not live prices or automatic trade signals. Learn what each marking means, then find the same structure on a real chart.</p>
+  <div class="edu-visual-grid">
+   <article class="edu-visual"><h3>1. Fair Value Gap (FVG)</h3>
+    <svg viewBox="0 0 320 145" role="img" aria-label="Three candle fair value gap diagram with imbalance zone highlighted">
+     <g stroke="#26384d"><path d="M8 25H312M8 65H312M8 105H312"/></g>
+     <g stroke-width="2"><path d="M55 103V48" stroke="#42c994"/><rect x="46" y="74" width="18" height="20" fill="#42c994"/><path d="M155 112V18" stroke="#42c994"/><rect x="146" y="28" width="18" height="70" fill="#42c994"/><path d="M255 75V38" stroke="#e16e75"/><rect x="246" y="45" width="18" height="20" fill="#e16e75"/></g>
+     <rect x="66" y="48" width="178" height="26" fill="#e7b84b" opacity=".2" stroke="#e7b84b" stroke-dasharray="4 3"/>
+     <path d="M170 48H295" stroke="#e7b84b" stroke-dasharray="3 3"/><text x="174" y="40" fill="#f4cf79" font-size="10">Imbalance zone</text>
+     <text x="9" y="137" fill="#aab6c7" font-size="9">Candle 1</text><text x="128" y="137" fill="#aab6c7" font-size="9">Displacement</text><text x="248" y="137" fill="#aab6c7" font-size="9">Candle 3</text>
+    </svg><p>In a bullish three-candle example, candle 3's low stays above candle 1's high. The space between them is the gap. Wait for context and confirmation; it may never fill.</p>
+   </article>
+   <article class="edu-visual"><h3>2. BOS / CHoCH structure</h3>
+    <svg viewBox="0 0 320 145" role="img" aria-label="Market structure diagram showing swing highs, higher lows and a break of structure">
+     <g stroke="#26384d"><path d="M8 115H312M8 70H312M8 25H312"/></g>
+     <path d="M12 108L55 55L90 83L137 38L174 66L216 20L252 48L292 8" fill="none" stroke="#42c994" stroke-width="3" stroke-linejoin="round"/>
+     <path d="M216 20H306" stroke="#e7b84b" stroke-dasharray="4 3"/><text x="224" y="15" fill="#f4cf79" font-size="10">Prior high</text>
+     <path d="M252 48L292 8" stroke="#42c994" stroke-width="3"/><text x="11" y="137" fill="#aab6c7" font-size="9">Higher low → higher high → break above swing</text>
+    </svg><p>A break above a meaningful prior swing high can support bullish continuation (BOS). A break against the prior sequence may suggest CHoCH/MSS; define swings consistently.</p>
+   </article>
+   <article class="edu-visual"><h3>3. Liquidity sweep and reclaim</h3>
+    <svg viewBox="0 0 320 145" role="img" aria-label="Price briefly breaks above equal highs then falls back below showing a possible liquidity sweep">
+     <g stroke="#26384d"><path d="M8 35H312M8 75H312M8 115H312"/></g>
+     <path d="M8 48H312" stroke="#e7b84b" stroke-dasharray="5 4"/><text x="12" y="41" fill="#f4cf79" font-size="10">Equal highs / possible stops</text>
+     <path d="M12 105L65 77L108 49L150 78L190 45L222 13L246 61L274 88L307 112" fill="none" stroke="#e16e75" stroke-width="3" stroke-linejoin="round"/>
+     <path d="M222 13L246 61" stroke="#f4cf79" stroke-width="2"/><text x="228" y="11" fill="#f4cf79" font-size="9">Sweep</text>
+     <text x="175" y="133" fill="#aab6c7" font-size="9">Reclaim below level = rejection evidence</text>
+    </svg><p>A wick above equal highs followed by a close back below may be a sweep. A sustained close and follow-through above can instead be a genuine breakout.</p>
+   </article>
+   <article class="edu-visual"><h3>4. RSI divergence</h3>
+    <svg viewBox="0 0 320 145" role="img" aria-label="Price makes a higher high while RSI makes a lower high showing bearish divergence example">
+     <g stroke="#26384d"><path d="M8 45H312M8 100H312"/></g>
+     <text x="10" y="14" fill="#aab6c7" font-size="9">PRICE</text><path d="M12 52L65 34L110 48L165 23L215 39L270 12L307 28" fill="none" stroke="#42c994" stroke-width="2.5"/>
+     <path d="M165 18L270 7" stroke="#e7b84b" stroke-dasharray="3 3"/><text x="10" y="86" fill="#aab6c7" font-size="9">RSI</text>
+     <path d="M12 118L65 103L110 120L165 96L215 113L270 105L307 120" fill="none" stroke="#65a9ef" stroke-width="2.5"/>
+     <path d="M165 91L270 100" stroke="#e7b84b" stroke-dasharray="3 3"/><text x="10" y="140" fill="#aab6c7" font-size="9">Price higher high, RSI lower high</text>
+    </svg><p>Bearish divergence is a warning that momentum may be weakening, not a sell instruction. Wait for price structure to confirm any reversal idea.</p>
+   </article>
+  </div>
+ </section>
+ <section class="edu-panel quiz-wrap" id="eduQuiz">
+  <h2>Test what you learned</h2>
+  <p class="edu-muted">Choose one answer for each question. Your score updates as you answer, and every answer includes an explanation.</p>
+  <div class="quiz-score" id="quizScore" aria-live="polite">Answered 0 of 5 · Score 0/5</div>
+  <div class="quiz-card" data-q="0" data-correct="1">
+   <p class="quiz-q">1. What confirms a breakout more reliably than a quick wick through resistance?</p>
+   <div class="quiz-options"><button class="quiz-option" data-a="0">A wick that immediately returns inside the range</button><button class="quiz-option" data-a="1">A candle close beyond the level, with follow-through or a successful retest</button><button class="quiz-option" data-a="2">An RSI reading above 70 by itself</button></div>
+   <p class="quiz-feedback">Correct: a close and follow-through/retest provide better evidence that price is accepting beyond the level. False breakouts are still possible.</p>
+  </div>
+  <div class="quiz-card" data-q="1" data-correct="2">
+   <p class="quiz-q">2. What does ATR measure?</p>
+   <div class="quiz-options"><button class="quiz-option" data-a="0">Whether the next candle will be bullish</button><button class="quiz-option" data-a="1">The exact direction of the trend</button><button class="quiz-option" data-a="2">Recent price volatility, not direction</button></div>
+   <p class="quiz-feedback">Correct: ATR estimates recent volatility. It can help with stop-distance planning, but it does not tell you whether to buy or sell.</p>
+  </div>
+  <div class="quiz-card" data-q="2" data-correct="0">
+   <p class="quiz-q">3. In a liquidity-sweep idea, what evidence are you looking for?</p>
+   <div class="quiz-options"><button class="quiz-option" data-a="0">Price trades beyond an obvious high/low, then rejects and reclaims the level</button><button class="quiz-option" data-a="1">Price touches any moving average</button><button class="quiz-option" data-a="2">A candle has no wick</button></div>
+   <p class="quiz-feedback">Correct: the rejection/reclaim is important. A break that holds and continues may be a genuine breakout instead.</p>
+  </div>
+  <div class="quiz-card" data-q="3" data-correct="1">
+   <p class="quiz-q">4. How should you calculate position size?</p>
+   <div class="quiz-options"><button class="quiz-option" data-a="0">Use the same lot size on every instrument</button><button class="quiz-option" data-a="1">Use your risk amount, stop distance and the broker's contract/pip/tick value</button><button class="quiz-option" data-a="2">Increase lot size after a losing trade to recover quickly</button></div>
+   <p class="quiz-feedback">Correct: position size depends on the amount you are willing to risk, stop distance and the instrument's actual value specifications.</p>
+  </div>
+  <div class="quiz-card" data-q="4" data-correct="2">
+   <p class="quiz-q">5. What is the safest way to use an indicator signal?</p>
+   <div class="quiz-options"><button class="quiz-option" data-a="0">Enter immediately whenever it crosses a line</button><button class="quiz-option" data-a="1">Ignore price action and use several indicators together</button><button class="quiz-option" data-a="2">Use it as supporting evidence with market context, price confirmation and defined risk</button></div>
+   <p class="quiz-feedback">Correct: indicators are tools, not guarantees. Combine them with context, a clear trigger and a risk plan.</p>
+  </div>
+  <button class="edu-link" type="button" id="quizReset">Reset quiz</button>
+ </section>
+
+ <section class="edu-panel" style="padding:14px;margin:14px 0">
+  <h2>Important price differences</h2>
+  <p class="edu-muted"><b>Pip vs point:</b> a pip is a standardised forex price movement unit; a point may mean a full index point, a platform tick or a broker-specific unit. Check the symbol specification.</p>
+  <p class="edu-muted"><b>Spread vs commission:</b> spread is the bid/ask difference; commission is a separate broker charge. Both affect net profit.</p>
+  <p class="edu-muted"><b>Leverage vs margin:</b> leverage controls the exposure available relative to capital; margin is the collateral required to hold that exposure. High leverage magnifies losses as well as gains.</p>
+  <p class="edu-muted"><b>Retracement vs reversal:</b> a retracement is a pullback within a larger move; a reversal is a change in the broader direction and needs structural evidence.</p>
+  <p class="edu-muted"><b>Liquidity sweep vs breakout:</b> a sweep briefly trades beyond a level and may reject; a breakout holds beyond the level and may continue. A candle close and follow-through help distinguish them.</p>
+  <p class="edu-muted"><b>Order block vs FVG:</b> an order block is a price zone identified from a candle/sequence before displacement; a fair value gap is a three-candle imbalance. They are different tools and neither guarantees a reaction.</p>
+ </section>
+ <p class="edu-muted" style="text-align:center">Education only. Trading leveraged products can cause losses. Practise on demo, verify broker contract specifications and never risk money you cannot afford to lose.</p>
+ </div>
+</main>
+<script>
+(function(){
+'use strict';
+var lessons=[
+{c:'Chart Patterns',l:'Beginner',n:'Head and Shoulders',d:'A three-peak topping structure with a middle peak higher than the two shoulders.',use:'Look for it after an established uptrend. The neckline is the support joining the reaction lows.',entry:'Wait for a candle close below the neckline; some traders wait for a retest that fails.',stop:'Above the right shoulder or the retest high, sized to your risk.',target:'A measured-move estimate uses the head-to-neckline height projected down; treat it as a guide, not a promise.',bad:'A pattern inside a choppy range or without a neckline break is not confirmed.'},
+{c:'Chart Patterns',l:'Beginner',n:'Inverse Head and Shoulders',d:'A three-trough reversal structure with the middle trough deepest.',use:'Watch after a downtrend near a meaningful support area.',entry:'A close above the neckline; optional retest and bullish rejection.',stop:'Below the right shoulder or structural swing low.',target:'The head-to-neckline height projected upward is a common measured-move estimate.',bad:'Do not anticipate the breakout while price remains below the neckline.'},
+{c:'Chart Patterns',l:'Beginner',n:'Double Top and Double Bottom',d:'Price tests a similar high twice or a similar low twice and fails to continue.',use:'Compare the two tests and mark the intervening swing level (the neckline).',entry:'Wait for neckline break and preferably a retest.',stop:'Beyond the second peak or trough, with room for normal volatility.',target:'Use the pattern height as a rough projection and nearby support/resistance.',bad:'Two touches alone do not confirm a reversal.'},
+{c:'Chart Patterns',l:'Intermediate',n:'Triple Top and Triple Bottom',d:'Three tests of a price zone that repeatedly fails to break.',use:'Useful for mapping a well-defined ceiling or floor.',entry:'Wait for a decisive break of the base/neckline.',stop:'Beyond the latest rejection swing.',target:'Measure the range height, then check nearby market structure.',bad:'Repeated tests can weaken a level; they can also precede a breakout.'},
+{c:'Chart Patterns',l:'Beginner',n:'Ascending Triangle',d:'A relatively flat resistance area with rising swing lows.',use:'Buyers are pressing upward, but resistance still needs to break.',entry:'Look for a strong close above resistance and a successful retest.',stop:'Below the retest low or recent higher low.',target:'Project the widest part of the triangle as a rough objective.',bad:'A failed breakout back into the triangle invalidates the breakout idea.'},
+{c:'Chart Patterns',l:'Beginner',n:'Descending Triangle',d:'A relatively flat support area with lower swing highs.',use:'Sellers are pressing downward into support.',entry:'Wait for a close below support; a failed retest can offer confirmation.',stop:'Above the retest high or latest lower high.',target:'Use triangle height as a rough projection.',bad:'Support may hold and squeeze price upward; wait for confirmation.'},
+{c:'Chart Patterns',l:'Beginner',n:'Symmetrical Triangle',d:'Converging lower highs and higher lows show compression.',use:'Treat it as neutral until price breaks out.',entry:'Trade only after a close outside the boundary and confirmation.',stop:'Back inside the pattern or beyond the retest swing.',target:'Pattern height can estimate a move, but map nearby levels first.',bad:'Avoid guessing direction in the middle of compression.'},
+{c:'Chart Patterns',l:'Intermediate',n:'Rising and Falling Wedges',d:'Two converging sloping boundaries; rising wedges can resolve down and falling wedges can resolve up, but not always.',use:'Look for momentum contraction and a clear boundary break.',entry:'Wait for a close outside the wedge and a retest or follow-through.',stop:'Back inside the wedge beyond the retest swing.',target:'Use prior structure and measured width as reference.',bad:'A wedge is not a signal by itself; trend context matters.'},
+{c:'Chart Patterns',l:'Beginner',n:'Bull Flag and Bear Flag',d:'A sharp impulse (flagpole) followed by a compact countertrend channel.',use:'Often studied as continuation after a strong move.',entry:'Breakout from the flag in the impulse direction, ideally with follow-through.',stop:'Beyond the opposite side of the flag.',target:'Flagpole projection is a rough reference, not a guaranteed destination.',bad:'A deep retracement or structure reversal weakens the continuation idea.'},
+{c:'Chart Patterns',l:'Intermediate',n:'Pennant',d:'A strong impulse followed by a small converging consolidation.',use:'Wait for the market to compress after displacement.',entry:'Confirmed break in the direction of the impulse.',stop:'On the far side of the pennant or retest swing.',target:'Compare the impulse length with available room to the next level.',bad:'False breaks are common in thin or news-driven markets.'},
+{c:'Chart Patterns',l:'Intermediate',n:'Cup and Handle',d:'A rounded base followed by a smaller pullback near the prior high.',use:'Usually studied as a bullish continuation/reversal structure on higher timeframes.',entry:'Break and close above the handle resistance.',stop:'Below the handle low or structure invalidation.',target:'Cup depth is a rough measured move.',bad:'A sharp V-shaped bounce is not the classic rounded cup.'},
+{c:'Chart Patterns',l:'Intermediate',n:'Rectangle and Trading Range',d:'Price repeatedly rotates between horizontal support and resistance.',use:'Define the range edges and midpoint; assess whether volatility is contracting.',entry:'Range traders look for rejection at edges; breakout traders wait for a close outside.',stop:'Outside the rejection swing or back inside after breakout.',target:'Opposite range edge or measured breakout objective.',bad:'Avoid entries in the middle where reward-to-risk is often poor.'},
+{c:'Chart Patterns',l:'Advanced',n:'Broadening Formation',d:'Swing highs rise while swing lows fall, creating expanding volatility.',use:'Reduce size and expect wider swings; map the expanding boundaries.',entry:'Only after a clear rejection or confirmed break of an outer boundary.',stop:'Beyond the relevant swing extreme.',target:'Next boundary or structural level.',bad:'Do not force a tight stop in an expanding market.'},
+{c:'Chart Patterns',l:'Advanced',n:'Diamond Top and Bottom',d:'A broadening phase contracts into a diamond-like consolidation.',use:'Rare structure; require clean boundaries and a decisive breakout.',entry:'Close outside the diamond followed by follow-through.',stop:'Back inside the structure or beyond retest.',target:'Use height as a rough projection and confirm with support/resistance.',bad:'Messy, subjective shapes are not tradable patterns.'},
+{c:'Candlesticks',l:'Beginner',n:'Doji, Dragonfly and Gravestone',d:'A small real body shows open and close near one another; long wicks show rejection.',use:'Read at a key level after a directional move, not in isolation.',entry:'Wait for the next candle to confirm the rejection direction.',stop:'Beyond the wick extreme.',target:'Next support/resistance or a planned R multiple.',bad:'A doji in the middle of a range often means little.'},
+{c:'Candlesticks',l:'Beginner',n:'Hammer and Hanging Man',d:'Small body near the top of the candle with a long lower wick; context changes the name and implication.',use:'Hammer after decline can hint at rejection; hanging man after rise needs bearish confirmation.',entry:'Use the next candle close or break of the signal candle extreme.',stop:'Beyond the wick low/high as appropriate.',target:'Nearby structure; do not assume reversal from one candle.',bad:'Without context and confirmation, wick shapes are weak evidence.'},
+{c:'Candlesticks',l:'Beginner',n:'Shooting Star and Inverted Hammer',d:'Small body near the lower end with a long upper wick.',use:'Shooting star after an advance can show rejection; inverted hammer after decline needs bullish confirmation.',entry:'Wait for a close through the signal candle trigger.',stop:'Beyond the wick high/low.',target:'Next mapped level.',bad:'Do not confuse an isolated wick with a confirmed reversal.'},
+{c:'Candlesticks',l:'Beginner',n:'Bullish and Bearish Engulfing',d:'The real body of the second candle engulfs the previous real body.',use:'More meaningful at a key level after a directional move.',entry:'Close of engulfing candle or a controlled retracement into it.',stop:'Beyond the pattern extreme.',target:'Next structure level or preplanned R multiple.',bad:'Tiny candles in low liquidity can create misleading engulfing shapes.'},
+{c:'Candlesticks',l:'Intermediate',n:'Morning Star and Evening Star',d:'Three-candle reversal sequence: strong candle, pause/small body, then strong opposite candle.',use:'Look for it at support/resistance after an extended move.',entry:'Confirmation when the third candle closes well into the first candle body.',stop:'Beyond the sequence low/high.',target:'Next key level.',bad:'A weak third candle reduces the quality of the signal.'},
+{c:'Candlesticks',l:'Intermediate',n:'Piercing Line and Dark Cloud Cover',d:'Two-candle reversal patterns where the second body closes substantially into the first.',use:'Use at a meaningful level after a trend leg.',entry:'Wait for close and, if needed, a retest.',stop:'Beyond the pattern extreme.',target:'Nearby opposing structure.',bad:'Gaps are less common in continuous forex markets; adapt the textbook definition.'},
+{c:'Candlesticks',l:'Intermediate',n:'Inside Bar and Outside Bar',d:'Inside bar sits within the prior range; outside bar exceeds both prior high and low.',use:'Inside bars show compression; outside bars show expansion and possible stop runs.',entry:'Trade a confirmed break in context, not every high/low poke.',stop:'Opposite side of the pattern or structure.',target:'Next level or volatility-based objective.',bad:'Repeated false breaks are common in ranges.'},
+{c:'Candlesticks',l:'Intermediate',n:'Three White Soldiers and Three Black Crows',d:'Three consecutive strong directional candles with progressive closes.',use:'Can show sustained momentum after a base or breakout.',entry:'Avoid chasing an extended third candle; look for a shallow pullback.',stop:'Beyond pullback structure.',target:'Next resistance/support and a trailing plan.',bad:'Late entries can have poor reward-to-risk.'},
+{c:'Candlesticks',l:'Beginner',n:'Pin Bar and Marubozu',d:'Pin bars show a long rejection wick; marubozu candles have a large body and little wick.',use:'Pin bar = rejection; marubozu = strong directional conviction in that candle.',entry:'Confirm with level, close and follow-through.',stop:'Beyond pin wick or marubozu structure.',target:'Next level or planned R multiple.',bad:'A large candle after a news spike may be exhaustion, not a safe entry.'},
+{c:'ICT / SMC',l:'Intermediate',n:'Fair Value Gap (FVG)',d:'A three-candle price imbalance where the first and third candles do not overlap across the gap area.',use:'Mark the gap created by strong displacement; align it with structure and liquidity.',entry:'Some traders wait for price to retrace into the gap and show rejection.',stop:'Beyond the swing that invalidates the idea, not automatically inside the gap.',target:'Opposing liquidity or next structure level.',bad:'Not every gap fills or reacts; avoid treating it as a magnet with certainty.'},
+{c:'ICT / SMC',l:'Advanced',n:'Inverse Fair Value Gap (IFVG)',d:'A prior imbalance is violated and may later act as an opposite-side reference.',use:'Watch for a decisive close through the gap and a retest from the other side.',entry:'Retest plus rejection in the new direction.',stop:'Beyond the retest swing.',target:'Next liquidity pool or structural level.',bad:'A wick through the zone without acceptance may be a false signal.'},
+{c:'ICT / SMC',l:'Intermediate',n:'Order Block',d:'A candle or compact zone before a strong displacement that breaks structure; definitions vary among traders.',use:'Require displacement and a meaningful structural break; mark the full candle range consistently.',entry:'Wait for return to the zone and lower-timeframe confirmation.',stop:'Beyond the zone or swing invalidation.',target:'Opposing liquidity/structure.',bad:'Do not label every opposite candle an order block.'},
+{c:'ICT / SMC',l:'Advanced',n:'Breaker and Mitigation Blocks',d:'A failed order-block area may flip role after price breaks through it; mitigation refers to revisiting a prior zone.',use:'Identify the original zone, the break and the retest sequence.',entry:'Only after the level flips and price confirms rejection.',stop:'Beyond the flipped zone/swing.',target:'Next opposing liquidity.',bad:'Names and exact rules vary across ICT/SMC frameworks; define your rules before testing.'},
+{c:'ICT / SMC',l:'Intermediate',n:'Buy-Side and Sell-Side Liquidity',d:'Buy stops often rest above obvious highs; sell stops often rest below obvious lows.',use:'Mark equal highs/lows, swing points and range extremes as potential liquidity pools.',entry:'A sweep alone is not an entry; wait for displacement or structure shift.',stop:'Beyond the sweep extreme when the setup supports it.',target:'Opposing liquidity or next range objective.',bad:'Liquidity maps are hypotheses, not a view of actual broker stop orders.'},
+{c:'ICT / SMC',l:'Intermediate',n:'Liquidity Sweep and Turtle Soup',d:'Price trades beyond a prior high/low then quickly rejects back inside; Turtle Soup is a named false-break approach.',use:'Look for obvious old highs/lows and a fast reclaim.',entry:'Reclaim plus lower-timeframe structure shift or strong close.',stop:'Beyond the sweep extreme.',target:'Range midpoint, opposite side or next liquidity pool.',bad:'A real breakout can keep running; do not fade without rejection evidence.'},
+{c:'ICT / SMC',l:'Intermediate',n:'BOS, CHoCH and MSS',d:'BOS is commonly used for continuation structure break; CHoCH/MSS describe a possible shift in character or market structure.',use:'Define swing points consistently and use candle closes rather than arbitrary wicks.',entry:'Wait for break, displacement and a retracement to a planned zone.',stop:'Beyond the swing that should hold if the new structure is valid.',target:'Next liquidity/structure level.',bad:'A single minor swing break on a tiny timeframe may not change the higher-timeframe trend.'},
+{c:'ICT / SMC',l:'Intermediate',n:'Premium, Discount and Equilibrium',d:'A dealing range is divided around its midpoint; upper half is premium and lower half discount.',use:'Define a clear range from meaningful high to low and note its midpoint.',entry:'Use as location filter with trend, liquidity and confirmation.',stop:'At structural invalidation, not at an arbitrary 50% line.',target:'Opposing side of range or liquidity.',bad:'Premium/discount alone does not tell you direction.'},
+{c:'ICT / SMC',l:'Advanced',n:'Optimal Trade Entry (OTE)',d:'A Fibonacci retracement zone often described around 62%–79% of a selected impulse leg.',use:'Choose the swing leg objectively and align with structure and liquidity.',entry:'Wait for a reaction/confirmation inside the chosen zone.',stop:'Beyond the swing origin or setup invalidation.',target:'Prior high/low or opposing liquidity.',bad:'Fibonacci levels are reference zones, not guaranteed turning points.'},
+{c:'ICT / SMC',l:'Advanced',n:'Kill Zones and Session Timing',d:'ICT uses named time windows around major market sessions to focus attention on liquidity and volatility.',use:'Know your broker/server timezone and daylight-saving changes; check the economic calendar.',entry:'Use a separate price-action trigger inside your tested session window.',stop:'Based on structure and current volatility.',target:'Session range or nearby liquidity.',bad:'A time window alone is not a signal; low-liquidity conditions can differ.'},
+{c:'ICT / SMC',l:'Advanced',n:'Power of Three and Judas Swing',d:'A framework describing consolidation/accumulation, a deceptive move/manipulation, then expansion/distribution.',use:'Study around session opens and established ranges.',entry:'Wait for the false move to fail and genuine displacement/structure shift.',stop:'Beyond the manipulation extreme.',target:'Opposing range liquidity or planned expansion level.',bad:'Do not assume every session has a Judas swing or a clean three-phase pattern.'},
+{c:'ICT / SMC',l:'Advanced',n:'SMT Divergence',d:'Related markets make different swing highs/lows, suggesting relative strength divergence.',use:'Compare genuinely correlated instruments on the same timeframe and session.',entry:'Use divergence as confluence, then require price structure confirmation.',stop:'Beyond the confirmed setup swing.',target:'Next liquidity or structure level.',bad:'Correlations change; divergence alone is not an entry.'},
+{c:'Indicators',l:'Beginner',n:'RSI',d:'Momentum oscillator commonly displayed from 0 to 100; 70/30 are popular reference levels, not automatic sell/buy rules.',use:'Study momentum, range conditions and divergence; adjust interpretation to trend regime.',entry:'Combine a level reaction or divergence with price confirmation.',stop:'Use price structure, not the RSI line.',target:'Next chart level.',bad:'RSI can remain overbought/oversold in strong trends.'},
+{c:'Indicators',l:'Beginner',n:'Moving Averages: EMA and SMA',d:'Averages smooth price; EMA weights recent prices more heavily than SMA.',use:'Use slope and price position for trend context; common examples include 20, 50 and 200 periods.',entry:'Trend pullback or crossover plus price-action confirmation.',stop:'Beyond swing structure.',target:'Next level or trailing average tested in advance.',bad:'Moving averages lag and whipsaw in sideways markets.'},
+{c:'Indicators',l:'Beginner',n:'MACD',d:'Trend/momentum tool built from moving-average differences, a signal line and histogram.',use:'Watch momentum shifts and zero-line context.',entry:'Wait for crossover/histogram change with structure confirmation.',stop:'Beyond price swing.',target:'Next support/resistance.',bad:'Crossovers lag and can produce repeated false signals in ranges.'},
+{c:'Indicators',l:'Beginner',n:'Bollinger Bands',d:'A moving average with volatility bands that expand and contract with standard deviation.',use:'Study volatility squeeze, expansion and range extremes.',entry:'In a range, confirm rejection; in a trend, test band-walk continuation rules.',stop:'Beyond price structure.',target:'Mid-band/opposite band or chart level, according to tested method.',bad:'Touching an outer band does not automatically mean reversal.'},
+{c:'Indicators',l:'Intermediate',n:'ATR',d:'Average True Range estimates recent volatility; it does not show direction.',use:'Compare current volatility and help size stop distance or trailing rules.',entry:'Use a separate directional setup.',stop:'Set using structure plus an ATR buffer if tested.',target:'Use levels or volatility multiples tested on that instrument.',bad:'ATR is not a buy/sell signal.'},
+{c:'Indicators',l:'Intermediate',n:'Stochastic Oscillator',d:'Compares the close with a recent high-low range to estimate momentum.',use:'Can help time range rotations; use trend context.',entry:'Wait for a turn/cross and price confirmation at a level.',stop:'Beyond swing structure.',target:'Opposite range area or next level.',bad:'Overbought/oversold readings can persist in trends.'},
+{c:'Indicators',l:'Intermediate',n:'ADX and DMI',d:'ADX estimates trend strength; +DI and -DI compare directional movement.',use:'Use ADX to distinguish stronger trends from weak conditions, not to identify direction alone.',entry:'Follow a directional price setup when strength supports it.',stop:'Beyond structural swing.',target:'Next level or tested trailing method.',bad:'ADX rises after a move has already begun and can lag.'},
+{c:'Indicators',l:'Intermediate',n:'VWAP',d:'Volume-weighted average price; widely used for intraday context where volume data is meaningful.',use:'Study price above/below VWAP, bands and session reclaims.',entry:'Reclaim/reject with price confirmation.',stop:'Beyond VWAP setup swing.',target:'VWAP bands, session high/low or structure.',bad:'Spot forex volume is often tick volume, not a centralised market-wide total.'},
+{c:'Indicators',l:'Intermediate',n:'Ichimoku Cloud',d:'A multi-line system showing trend, momentum and dynamic support/resistance context.',use:'Study cloud position, Tenkan/Kijun relationship and lagging span together.',entry:'Use a full rule set and confirm with price structure.',stop:'Beyond relevant Kijun/swing level.',target:'Next structure or tested trailing rule.',bad:'Many lines can clutter lower timeframes; learn each component first.'},
+{c:'Indicators',l:'Intermediate',n:'Stochastic RSI and CCI',d:'Stoch RSI applies stochastic calculations to RSI; CCI measures deviation from an average.',use:'Use as momentum timing tools after defining trend/range context.',entry:'Wait for signal plus price confirmation.',stop:'Price-based invalidation.',target:'Next chart level.',bad:'Oscillator extremes are not standalone reversals.'},
+{c:'Indicators',l:'Intermediate',n:'OBV and Money Flow Index',d:'OBV accumulates volume by candle direction; MFI combines price and volume into an oscillator.',use:'Look for confirmation/divergence where the feed has useful volume data.',entry:'Require price breakout/rejection confirmation.',stop:'Beyond price swing.',target:'Next level.',bad:'Volume quality varies by instrument and data provider.'},
+{c:'Indicators',l:'Intermediate',n:'Parabolic SAR and Supertrend',d:'Trend-following overlays that plot a trailing stop-like line or direction state.',use:'Use for trend-following and trade management rules.',entry:'A flip plus higher-timeframe and price confirmation.',stop:'Use the indicator level only if your tested rules allow it.',target:'Trail or exit on rule-based reversal.',bad:'Both can whipsaw in sideways conditions.'},
+{c:'Indicators',l:'Intermediate',n:'Donchian and Keltner Channels',d:'Donchian marks rolling highs/lows; Keltner uses an average with ATR-based bands.',use:'Study breakouts, volatility expansion and channel trends.',entry:'Close outside channel then follow-through/retest.',stop:'Back inside channel or structure invalidation.',target:'Trailing channel or measured volatility objective.',bad:'A channel break can fail in a range.'},
+{c:'Indicators',l:'Beginner',n:'Fibonacci Retracement and Extension',d:'Ratios mark possible retracement and projection zones between selected swings.',use:'Anchor to clear impulse swings and combine with structure.',entry:'Wait for rejection or confirmation at a confluence zone.',stop:'Beyond swing invalidation.',target:'Prior high/low and extension levels as references.',bad:'Different swing anchors produce different levels; do not cherry-pick.'},
+{c:'Strategies',l:'Beginner',n:'Trend Following',d:'Trade in the direction of a sustained sequence of higher highs/higher lows or lower highs/lower lows.',use:'Confirm trend on a higher timeframe and avoid late entries.',entry:'Pullback to structure/average followed by continuation trigger.',stop:'Beyond the pullback swing.',target:'Next level or trailing stop.',bad:'Stand aside when structure is flat and overlapping.'},
+{c:'Strategies',l:'Beginner',n:'Pullback Trading',d:'Enter after price retraces within an established directional move.',use:'Map the impulse, pullback zone and trend invalidation.',entry:'Rejection candle, minor structure break or reclaim.',stop:'Beyond pullback extreme.',target:'Prior swing high/low or next level.',bad:'A deep pullback may become a full reversal.'},
+{c:'Strategies',l:'Beginner',n:'Breakout and Retest',d:'Trade a confirmed move beyond a well-defined range or level.',use:'Prefer clean levels with room before the next opposing zone.',entry:'Close beyond level, then retest that holds.',stop:'Back through the level or retest swing.',target:'Range projection or next structure.',bad:'A wick beyond a level is not necessarily a breakout.'},
+{c:'Strategies',l:'Beginner',n:'Range Trading and Mean Reversion',d:'Trade rotation back toward the centre or opposite edge when a market is genuinely ranging.',use:'Define boundaries and avoid strong trend/news conditions.',entry:'Rejection at range edge with confirmation.',stop:'Outside range boundary.',target:'Midpoint first, then opposite edge if conditions allow.',bad:'A range can break at any time; manage risk near edges.'},
+{c:'Strategies',l:'Intermediate',n:'Momentum Trading',d:'Join a strong move when price and volatility show expansion.',use:'Look for displacement, clean closes and supportive session conditions.',entry:'Break/retest or shallow pullback after impulse.',stop:'Beyond the continuation swing.',target:'Next level with a trailing plan.',bad:'Chasing an extended candle can mean buying the top or selling the bottom.'},
+{c:'Strategies',l:'Intermediate',n:'Reversal Trading',d:'Attempt to catch a change in direction after evidence of exhaustion and structure shift.',use:'Demand a key level, sweep/rejection and meaningful market-structure change.',entry:'After confirmation and controlled retest.',stop:'Beyond reversal extreme.',target:'Nearest opposing liquidity/structure.',bad:'Countertrend trades need extra discipline; never guess the exact top or bottom.'},
+{c:'Strategies',l:'Beginner',n:'Scalping',d:'Very short-duration trades targeting small moves and requiring fast execution.',use:'Check spread, commission, slippage, execution speed and session liquidity.',entry:'Use a precise tested trigger on a low timeframe with higher-timeframe context.',stop:'Small but valid structural stop; size accordingly.',target:'Predefined modest objective after costs.',bad:'Costs and overtrading can erase a small edge.'},
+{c:'Strategies',l:'Beginner',n:'Day Trading',d:'Open and close positions within the same trading day.',use:'Plan session, news risk, daily loss limit and number of trades.',entry:'One tested intraday setup with a defined trigger.',stop:'Set before entry.',target:'Session levels or planned R multiple.',bad:'Do not force trades when conditions are poor.'},
+{c:'Strategies',l:'Beginner',n:'Swing Trading',d:'Hold trades across multiple sessions to capture larger market swings.',use:'Use higher timeframes and account for overnight financing and news.',entry:'Daily/4H structure break or pullback confirmation.',stop:'Beyond higher-timeframe invalidation.',target:'Major swing levels; manage partials and trailing rules.',bad:'Wide stops require smaller position sizes.'},
+{c:'Strategies',l:'Intermediate',n:'Position Trading',d:'Longer-term trades based on broad trend, macro context and major levels.',use:'Build a thesis, define invalidation and monitor event risk.',entry:'Higher-timeframe breakout or retracement setup.',stop:'Beyond thesis invalidation.',target:'Long-term structure with periodic review.',bad:'A long holding period does not remove leverage or gap risk.'},
+{c:'Strategies',l:'Intermediate',n:'Multi-Timeframe Analysis',d:'Use a higher timeframe for context, middle timeframe for setup and lower timeframe for execution.',use:'Write down each timeframe job before trading.',entry:'Lower-timeframe trigger that agrees with the higher-timeframe plan.',stop:'At the execution setup invalidation.',target:'Higher-timeframe level.',bad:'Too many timeframes can create analysis paralysis.'},
+{c:'Strategies',l:'Intermediate',n:'Opening Range Breakout',d:'Trade a confirmed break of the high/low of a defined opening window.',use:'Define the exact session clock and opening-range duration; account for DST.',entry:'Close outside range and retest or follow-through.',stop:'Back inside range or beyond retest swing.',target:'Range multiple or next level.',bad:'False breaks are common; avoid treating the opening range as predictive.'},
+{c:'Strategies',l:'Advanced',n:'Wyckoff Accumulation and Distribution',d:'A framework for reading trading ranges, tests, springs, upthrusts and changes in supply/demand.',use:'Study range structure, volume behaviour and signs of strength/weakness.',entry:'After a spring/upthrust fails and price confirms a range shift.',stop:'Beyond the test extreme.',target:'Range opposite side or projected markup/markdown.',bad:'Wyckoff labels can be subjective; practise on historical charts.'},
+{c:'Strategies',l:'Advanced',n:'Elliott Wave and Harmonic Patterns',d:'Structured methods for mapping swings or Fibonacci relationships (Gartley, Bat, Butterfly, Crab and Shark).',use:'Learn objective pattern rules and use a consistent swing selection.',entry:'Wait for completion zone and price confirmation.',stop:'Beyond pattern invalidation.',target:'Measured swing levels or next structure.',bad:'Wave counts and harmonic zones can be subjective; never force a count.'},
+{c:'Trading Basics',l:'Beginner',n:'Risk, Lot Size and Position Sizing',d:'Position size connects account risk, stop distance and instrument value.',use:'Choose a fixed risk budget before entry; the user setting may be 0.5%, but verify your own plan.',entry:'Calculate size from risk amount ÷ cash risk per lot, using broker contract and pip/tick value.',stop:'Place stop at a real invalidation point before calculating size.',target:'Set a realistic reward-to-risk plan after costs.',bad:'Never use a fixed lot size across every pair; pip value and contract specifications differ.'},
+{c:'Trading Basics',l:'Beginner',n:'Spread, Commission, Swap and Slippage',d:'Trading costs change the actual entry, exit and net result.',use:'Check costs by symbol, account type and session; spreads can widen around news.',entry:'Include expected costs in backtests and live planning.',stop:'Do not tighten a valid stop just to ignore costs.',target:'Plan net reward after costs.',bad:'A strategy that looks profitable before costs may lose after costs.'},
+{c:'Trading Basics',l:'Beginner',n:'Economic News and Volatility',d:'Scheduled releases can cause rapid repricing, spread widening and slippage.',use:'Check a trusted calendar, event importance and affected currencies.',entry:'Avoid impulsive first-spike entries; use a tested post-event setup if any.',stop:'Account for volatility and execution gaps.',target:'Plan before the event; reduce exposure or stand aside when uncertain.',bad:'News direction is not reliably predictable; no tool can guarantee the spike direction.'},
+{c:'Trading Basics',l:'Beginner',n:'Trading Psychology and Journal Review',d:'A repeatable process helps separate a good decision from a lucky outcome.',use:'Record setup, emotion, screenshots, rule compliance and costs.',entry:'Only take trades that meet written rules.',stop:'Respect the planned stop; do not widen it to avoid a loss.',target:'Follow the plan and review a meaningful sample.',bad:'One winning trade does not prove an edge; review many trades.'}
+];
+var root=document.getElementById('eduLessons'),search=document.getElementById('eduSearch'),tabs=document.getElementById('eduTabs'),active='All';
+function safe(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function render(){var q=search.value.trim().toLowerCase(),shown=lessons.filter(function(x){return(active==='All'||x.c===active)&&(!q||(x.n+' '+x.d+' '+x.c+' '+x.l+' '+x.use).toLowerCase().includes(q))});root.innerHTML=shown.map(function(x){return '<article class="lesson"><div class="meta">'+safe(x.c.toUpperCase())+' · '+safe(x.l.toUpperCase())+'</div><h3>'+safe(x.n)+'</h3><p>'+safe(x.d)+'</p><details><summary>How to identify and use this</summary><div class="detail"><p><b>Context:</b> '+safe(x.use)+'</p><p><b>Entry idea:</b> '+safe(x.entry)+'</p><p><b>Stop / invalidation:</b> '+safe(x.stop)+'</p><p><b>Target planning:</b> '+safe(x.target)+'</p><p><b>When it fails:</b> '+safe(x.bad)+'</p></div></details></article>'}).join('');document.getElementById('eduResultCount').textContent=shown.length+' lessons shown';document.getElementById('eduEmpty').style.display=shown.length?'none':'block'}
+
+var quiz=document.getElementById('eduQuiz'),scoreEl=document.getElementById('quizScore');
+function updateQuizScore(){var cards=quiz.querySelectorAll('.quiz-card'),answered=0,score=0;cards.forEach(function(card){var chosen=card.querySelector('.quiz-option:disabled');if(chosen){answered++;if(Number(chosen.dataset.a)===Number(card.dataset.correct))score++}});scoreEl.textContent='Answered '+answered+' of '+cards.length+' · Score '+score+'/'+cards.length}
+quiz.addEventListener('click',function(e){var btn=e.target.closest('.quiz-option');if(!btn||btn.disabled)return;var card=btn.closest('.quiz-card'),correct=Number(btn.dataset.a)===Number(card.dataset.correct);card.querySelectorAll('.quiz-option').forEach(function(option){option.disabled=true;if(Number(option.dataset.a)===Number(card.dataset.correct))option.classList.add('correct')});if(!correct)btn.classList.add('wrong');card.querySelector('.quiz-feedback').style.display='block';updateQuizScore()});
+document.getElementById('quizReset').addEventListener('click',function(){quiz.querySelectorAll('.quiz-option').forEach(function(btn){btn.disabled=false;btn.classList.remove('correct','wrong')});quiz.querySelectorAll('.quiz-feedback').forEach(function(p){p.style.display='none'});updateQuizScore()});
+
+tabs.addEventListener('click',function(e){var b=e.target.closest('button[data-cat]');if(!b)return;active=b.dataset.cat;tabs.querySelectorAll('button').forEach(function(x){x.classList.toggle('active',x===b)});render()});search.addEventListener('input',render);document.getElementById('lessonCount').textContent=lessons.length;render();
+})();
+</script>
+<script src="dagbo-app-control.js" defer></script>
+<script>
+(function(){
+'use strict';
+var BOT_CFG_KEY='dagbo_boss1_bot_cfg';
+var BOT_RUN_KEY='dagbo_boss1_bot_runs';
+var TEMPLATES={
+  trend:{pair:'EURUSD',tf:'15m',contract:'BOTH',stake:10,rule:'ema_cross',reward:'2',pace:'3200',targetProfit:50,maxLoss:30,maxTrades:10,sizing:'fixed'},
+  scalp:{pair:'XAUUSD',tf:'5m',contract:'BOTH',stake:15,rule:'rsi_reversion',reward:'1.5',pace:'1800',targetProfit:45,maxLoss:30,maxTrades:15,sizing:'fixed'},
+  confluence:{pair:'GBPUSD',tf:'15m',contract:'BOTH',stake:10,rule:'live_signal',reward:'2',pace:'3200',targetProfit:60,maxLoss:30,maxTrades:12,sizing:'fixed'},
+  safe:{pair:'USDJPY',tf:'1h',contract:'BOTH',stake:5,rule:'bos_break',reward:'2.5',pace:'3200',targetProfit:25,maxLoss:15,maxTrades:8,sizing:'fixed'}
+};
+var BASE_PRICE={EURUSD:1.0842,XAUUSD:2648.5,GBPUSD:1.2684,USDJPY:153.42,BTCUSD:96420,US30:43850};
+var DP={EURUSD:5,XAUUSD:2,GBPUSD:5,USDJPY:3,BTCUSD:1,US30:1};
+var STEP_PCT={EURUSD:0.0014,XAUUSD:0.0028,GBPUSD:0.0016,USDJPY:0.0018,BTCUSD:0.0065,US30:0.0032};
+var RULE_WIN_RATE={ema_cross:0.56,rsi_reversion:0.53,bos_break:0.55,live_signal:0.58};
+
+var mainEl=document.getElementById('bossMain');
+var tabBtns=document.querySelectorAll('[data-boss-tab]');
+var botPane=document.getElementById('bossBotPane');
+var academyPane=document.getElementById('bossAcademyPane');
+tabBtns.forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var target=btn.getAttribute('data-boss-tab');
+    tabBtns.forEach(function(b){var on=b===btn;b.classList.toggle('is-active',on);b.setAttribute('aria-selected',String(on));});
+    botPane.classList.toggle('is-active',target==='bot');
+    academyPane.classList.toggle('is-active',target==='academy');
+    mainEl.classList.toggle('is-bot-wide',target==='bot');
+  });
+});
+
+var sideTabs=document.querySelectorAll('[data-side-tab]');
+var txWrap=document.getElementById('dbotTxWrap');
+var logWrap=document.getElementById('dbotLogWrap');
+sideTabs.forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var t=btn.getAttribute('data-side-tab');
+    sideTabs.forEach(function(b){b.classList.toggle('is-active',b===btn);});
+    txWrap.style.display=t==='tx'?'block':'none';
+    logWrap.style.display=t==='log'?'flex':'none';
+  });
+});
+
+var el={
+  pair:document.getElementById('botPair'),
+  tf:document.getElementById('botTf'),
+  contract:document.getElementById('botContract'),
+  stake:document.getElementById('botStake'),
+  rule:document.getElementById('botRule'),
+  reward:document.getElementById('botReward'),
+  pace:document.getElementById('botPace'),
+  targetProfit:document.getElementById('botTargetProfit'),
+  maxLoss:document.getElementById('botMaxLoss'),
+  maxTrades:document.getElementById('botMaxTrades'),
+  sizing:document.getElementById('botSizing'),
+  saveJournal:document.getElementById('botSaveJournal'),
+  runBtn:document.getElementById('dbotRunBtn'),
+  stopBtn:document.getElementById('dbotStopBtn'),
+  stepBtn:document.getElementById('dbotStepBtn'),
+  resetBtn:document.getElementById('dbotResetBtn'),
+  savePresetBtn:document.getElementById('dbotSavePresetBtn'),
+  loadPresetBtn:document.getElementById('dbotLoadPresetBtn'),
+  presetStatus:document.getElementById('dbotPresetStatus'),
+  statusLine:document.getElementById('dbotStatusLine'),
+  quoteRef:document.getElementById('dbotQuoteRef'),
+  kpiPnl:document.getElementById('kpiPnl'),
+  kpiWinRate:document.getElementById('kpiWinRate'),
+  kpiCounts:document.getElementById('kpiCounts'),
+  kpiStake:document.getElementById('kpiStake'),
+  curveRange:document.getElementById('dbotCurveRange'),
+  sparkPath:document.getElementById('dbotSparkPath'),
+  txBody:document.getElementById('dbotTxBody'),
+  txEmpty:document.getElementById('dbotTxEmpty'),
+  logEmpty:document.getElementById('dbotLogEmpty')
+};
+
+function safeText(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function money(n){var v=Number(n)||0;return (v<0?'-$':'$')+Math.abs(v).toFixed(2);}
+function readStore(k,fb){try{var r=localStorage.getItem(k);return r?JSON.parse(r):fb;}catch(e){return fb;}}
+function writeStore(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+
+var running=false,timer=null,lossStreak=0,inFlight=false,lastLiveQuote=null;
+var state={trades:[],pnl:0,wins:0,losses:0,equity:[0],logs:[]};
+
+function readCfg(){
+  return {
+    pair:el.pair.value,
+    tf:el.tf.value,
+    contract:el.contract.value,
+    stake:Math.max(1,Math.min(10000,Number(el.stake.value)||10)),
+    rule:el.rule.value,
+    reward:Math.max(1,Math.min(5,Number(el.reward.value)||2)),
+    pace:Math.max(1200,Math.min(10000,Number(el.pace.value)||3200)),
+    targetProfit:Math.max(1,Math.min(100000,Number(el.targetProfit.value)||50)),
+    maxLoss:Math.max(1,Math.min(100000,Number(el.maxLoss.value)||30)),
+    maxTrades:Math.max(1,Math.min(50,Math.round(Number(el.maxTrades.value)||10))),
+    sizing:el.sizing.value,
+    saveJournal:!!el.saveJournal.checked
+  };
+}
+
+function applyCfg(c){
+  if(!c||typeof c!=='object')return;
+  if(c.pair&&el.pair.querySelector('option[value="'+c.pair+'"]'))el.pair.value=c.pair;
+  if(c.tf&&el.tf.querySelector('option[value="'+c.tf+'"]'))el.tf.value=c.tf;
+  if(c.contract&&el.contract.querySelector('option[value="'+c.contract+'"]'))el.contract.value=c.contract;
+  if(c.stake!=null)el.stake.value=c.stake;
+  if(c.rule&&el.rule.querySelector('option[value="'+c.rule+'"]'))el.rule.value=c.rule;
+  if(c.reward!=null&&el.reward.querySelector('option[value="'+String(c.reward)+'"]'))el.reward.value=String(c.reward);
+  if(c.pace!=null&&el.pace.querySelector('option[value="'+String(c.pace)+'"]'))el.pace.value=String(c.pace);
+  if(c.targetProfit!=null)el.targetProfit.value=c.targetProfit;
+  if(c.maxLoss!=null)el.maxLoss.value=c.maxLoss;
+  if(c.maxTrades!=null)el.maxTrades.value=c.maxTrades;
+  if(c.sizing&&el.sizing.querySelector('option[value="'+c.sizing+'"]'))el.sizing.value=c.sizing;
+  if(typeof c.saveJournal==='boolean')el.saveJournal.checked=c.saveJournal;
+  renderSummary();
+}
+
+function nextStake(cfg){
+  if(cfg.sizing==='step'&&lossStreak>0){
+    return Number((cfg.stake*Math.pow(1.35,Math.min(lossStreak,2))).toFixed(2));
+  }
+  return cfg.stake;
+}
+
+function addLog(msg){
+  var stamp=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  state.logs.unshift({t:stamp,m:msg});
+  if(state.logs.length>40)state.logs=state.logs.slice(0,40);
+  renderLogs();
+}
+
+function renderLogs(){
+  if(!state.logs.length){
+    logWrap.innerHTML='';
+    logWrap.appendChild(el.logEmpty);
+    el.logEmpty.style.display='block';
+    return;
+  }
+  logWrap.innerHTML=state.logs.map(function(row){
+    return '<div class="dbot-log-row"><b>'+safeText(row.t)+'</b> '+safeText(row.m)+'</div>';
+  }).join('');
+}
+
+function renderSummary(){
+  var cfg=readCfg();
+  var total=state.wins+state.losses;
+  el.kpiPnl.textContent=(state.pnl>0?'+':'')+money(state.pnl);
+  el.kpiPnl.className=state.pnl>0?'is-pos':(state.pnl<0?'is-neg':'');
+  el.kpiWinRate.textContent=total?Math.round((state.wins/total)*100)+'%':'—';
+  el.kpiCounts.textContent=total+' ('+state.wins+' / '+state.losses+')';
+  el.kpiStake.textContent=money(nextStake(cfg));
+
+  var pts=state.equity.length>1?state.equity:[0,0];
+  var minV=Math.min.apply(null,pts),maxV=Math.max.apply(null,pts);
+  var span=Math.max(10,maxV-minV);
+  var pad=span*0.12;
+  var lo=minV-pad,hi=maxV+pad;
+  var coords=pts.map(function(val,i){
+    var x=pts.length===1?0:(i/(pts.length-1))*320;
+    var y=74-((val-lo)/(hi-lo))*70;
+    return x.toFixed(1)+','+Math.max(2,Math.min(76,y)).toFixed(1);
+  }).join(' ');
+  el.sparkPath.setAttribute('points',coords);
+  el.sparkPath.setAttribute('stroke',state.pnl<0?'#dc2626':'#16a34a');
+  el.curveRange.textContent='Peak '+money(Math.max(0,maxV))+' · Low '+money(Math.min(0,minV));
+
+  if(!state.trades.length){
+    el.txBody.innerHTML='';
+    el.txEmpty.style.display='block';
+  }else{
+    el.txEmpty.style.display='none';
+    el.txBody.innerHTML=state.trades.slice(0,40).map(function(t){
+      var cls=t.profit>=0?'is-win':'is-loss';
+      var dp=DP[t.pair]||4;
+      return '<tr class="'+cls+'"><td>'+safeText(t.pair)+'</td><td>'+safeText(t.dir)+'</td><td class="num">'+Number(t.entry).toFixed(dp)+'</td><td class="num">'+Number(t.exit).toFixed(dp)+'</td><td class="num">'+(t.profit>=0?'+':'')+money(t.profit)+'</td><td class="res">'+(t.profit>=0?'WIN':'LOSS')+'</td></tr>';
+    }).join('');
+  }
+}
+
+function persistState(){writeStore(BOT_RUN_KEY,state);}
+
+async function fetchRefPrice(pair){
+  var fallback=BASE_PRICE[pair]||1;
+  try{
+    var ctrl=window.DagboResilience;
+    var url='/api/market-data?pair='+encodeURIComponent(pair)+'&quote=1';
+    var data=ctrl&&typeof ctrl.fetchJson==='function'
+      ?await ctrl.fetchJson(url,{timeoutMs:6000})
+      :await fetch(url,{cache:'no-store'}).then(function(r){return r.ok?r.json():null;});
+    if(data&&Number.isFinite(Number(data.price))&&Number(data.price)>0){
+      lastLiveQuote={pair:pair,price:Number(data.price),live:true};
+      el.quoteRef.textContent='Live ref: '+Number(data.price).toFixed(DP[pair]||4);
+      return Number(data.price);
+    }
+  }catch(_){}
+  var prev=(lastLiveQuote&&lastLiveQuote.pair===pair)?lastLiveQuote.price:fallback;
+  el.quoteRef.textContent='Simulated ref: '+prev.toFixed(DP[pair]||4);
+  return prev;
+}
+
+async function runSingleTrade(){
+  if(inFlight)return;
+  var cfg=readCfg();
+  if(state.trades.length>=cfg.maxTrades){stopBot('Reached max trades limit ('+cfg.maxTrades+').');return;}
+  if(state.pnl>=cfg.targetProfit){stopBot('Take Profit target reached ('+money(state.pnl)+').');return;}
+  if(state.pnl<=-cfg.maxLoss){stopBot('Max Loss stop reached ('+money(state.pnl)+').');return;}
+
+  inFlight=true;
+  try{
+    var ref=await fetchRefPrice(cfg.pair);
+    var dir=cfg.contract==='BOTH'?(Math.random()>=0.5?'BUY':'SELL'):cfg.contract;
+    if(cfg.rule==='live_signal'&&window.DagboAppControl&&typeof window.DagboAppControl.getCachedAutoScanState==='function'){
+      var cached=window.DagboAppControl.getCachedAutoScanState();
+      var snap=cached&&cached.latestByPair&&cached.latestByPair[cfg.pair];
+      if(snap&&(snap.direction==='BUY'||snap.direction==='SELL')){
+        dir=snap.direction;
+        if(cfg.contract!=='BOTH'&&dir!==cfg.contract){
+          addLog('Skipped '+cfg.pair+': live signal is '+dir+', rule allows '+cfg.contract+' only.');
+          return;
+        }
+      }
+    }
+
+    var dp=DP[cfg.pair]||4;
+    var stake=nextStake(cfg);
+    var movePct=(STEP_PCT[cfg.pair]||0.002)*(0.7+Math.random()*0.6);
+    var winProb=RULE_WIN_RATE[cfg.rule]||0.54;
+    var isWin=Math.random()<winProb;
+    var slDist=ref*movePct;
+    var tpDist=slDist*cfg.reward;
+    var sign=dir==='BUY'?1:-1;
+    var entry=Number(ref.toFixed(dp));
+    var sl=Number((entry-sign*slDist).toFixed(dp));
+    var tp=Number((entry+sign*tpDist).toFixed(dp));
+    var exit=isWin?tp:sl;
+    var profit=isWin?Number((stake*cfg.reward).toFixed(2)):-stake;
+
+    if(isWin){state.wins++;lossStreak=0;}else{state.losses++;lossStreak++;}
+    state.pnl=Number((state.pnl+profit).toFixed(2));
+    state.equity.push(state.pnl);
+    var row={id:'bot_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),pair:cfg.pair,tf:cfg.tf,dir:dir,entry:entry,exit:exit,sl:sl,tp1:tp,stake:stake,profit:profit,ts:new Date().toISOString()};
+    state.trades.unshift(row);
+    if(state.trades.length>100)state.trades=state.trades.slice(0,100);
+    lastLiveQuote={pair:cfg.pair,price:exit,live:false};
+
+    addLog((isWin?'WIN ':'LOSS ')+cfg.pair+' '+dir+' @ '+entry+' → '+exit+' ('+(profit>=0?'+':'')+money(profit)+')');
+    if(cfg.saveJournal&&window.DagboAppControl&&typeof window.DagboAppControl.oneTapLogToJournal==='function'){
+      try{
+        window.DagboAppControl.oneTapLogToJournal({
+          pair:cfg.pair,
+          timeframe:cfg.tf,
+          direction:dir,
+          entry:entry,
+          sl:sl,
+          tp1:tp,
+          strategy:'BOSS1 Bot ('+cfg.rule+')'
+        },{auto:false,sourceLabel:'BOSS1 Bot'});
+      }catch(_){}
+    }
+
+    persistState();
+    renderSummary();
+
+    if(state.pnl>=cfg.targetProfit){stopBot('Take Profit target reached ('+money(state.pnl)+').');}
+    else if(state.pnl<=-cfg.maxLoss){stopBot('Max Loss stop reached ('+money(state.pnl)+').');}
+    else if(state.trades.length>=cfg.maxTrades){stopBot('Reached max trades limit ('+cfg.maxTrades+').');}
+  }finally{
+    inFlight=false;
+  }
+}
+
+function startBot(){
+  if(running)return;
+  var cfg=readCfg();
+  writeStore(BOT_CFG_KEY,cfg);
+  running=true;
+  el.runBtn.style.display='none';
+  el.stopBtn.style.display='inline-flex';
+  el.statusLine.textContent='Running · '+cfg.pair+' ('+cfg.tf+') · Target '+money(cfg.targetProfit)+' / Stop -'+money(cfg.maxLoss);
+  addLog('Started bot on '+cfg.pair+' '+cfg.tf+' ('+cfg.rule+', stake '+money(cfg.stake)+').');
+  runSingleTrade();
+  timer=setInterval(function(){if(running)runSingleTrade();},cfg.pace);
+}
+
+function stopBot(reason){
+  running=false;
+  if(timer){clearInterval(timer);timer=null;}
+  el.runBtn.style.display='inline-flex';
+  el.stopBtn.style.display='none';
+  el.statusLine.textContent=(reason||'Stopped')+' · Practice simulator';
+  if(reason)addLog('Stopped: '+reason);
+}
+
+function resetBot(){
+  stopBot('Idle');
+  lossStreak=0;
+  state={trades:[],pnl:0,wins:0,losses:0,equity:[0],logs:[]};
+  persistState();
+  renderSummary();
+  renderLogs();
+  el.statusLine.textContent='Idle · Practice simulator (no broker orders placed)';
+}
+
+el.runBtn.addEventListener('click',startBot);
+el.stopBtn.addEventListener('click',function(){stopBot('Stopped by user');});
+el.stepBtn.addEventListener('click',function(){runSingleTrade();});
+el.resetBtn.addEventListener('click',resetBot);
+el.savePresetBtn.addEventListener('click',function(){
+  writeStore(BOT_CFG_KEY,readCfg());
+  el.presetStatus.textContent='Configuration saved on this device.';
+  setTimeout(function(){el.presetStatus.textContent='';},2800);
+});
+el.loadPresetBtn.addEventListener('click',function(){
+  var saved=readStore(BOT_CFG_KEY,null);
+  if(saved){applyCfg(saved);el.presetStatus.textContent='Saved configuration loaded.';}
+  else{el.presetStatus.textContent='No saved configuration yet.';}
+  setTimeout(function(){el.presetStatus.textContent='';},2800);
+});
+
+document.querySelectorAll('[data-tpl]').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var tpl=TEMPLATES[btn.getAttribute('data-tpl')];
+    if(!tpl)return;
+    document.querySelectorAll('[data-tpl]').forEach(function(b){b.classList.toggle('is-active',b===btn);});
+    applyCfg(tpl);
+    addLog('Loaded template: '+btn.textContent+'.');
+  });
+});
+
+[el.pair,el.tf,el.contract,el.stake,el.rule,el.reward,el.pace,el.targetProfit,el.maxLoss,el.maxTrades,el.sizing].forEach(function(ctrl){
+  ctrl.addEventListener('change',renderSummary);
+});
+
+var savedCfg=readStore(BOT_CFG_KEY,null);
+if(savedCfg)applyCfg(savedCfg);
+var savedRun=readStore(BOT_RUN_KEY,null);
+if(savedRun&&Array.isArray(savedRun.trades)){
+  state={
+    trades:savedRun.trades.slice(0,100),
+    pnl:Number(savedRun.pnl)||0,
+    wins:Number(savedRun.wins)||0,
+    losses:Number(savedRun.losses)||0,
+    equity:Array.isArray(savedRun.equity)&&savedRun.equity.length?savedRun.equity:[0],
+    logs:Array.isArray(savedRun.logs)?savedRun.logs.slice(0,40):[]
+  };
+}
+renderSummary();
+renderLogs();
+fetchRefPrice(el.pair.value);
+
+window.addEventListener('pagehide',function(){if(timer){clearInterval(timer);timer=null;}});
+})();
+</script>
+<script src="navigation.js" defer></script>
+<script src="pwa.js" defer></script></body></html>
