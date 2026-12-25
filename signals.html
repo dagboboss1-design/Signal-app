@@ -152,7 +152,10 @@
         <button type="button" data-view="levels" role="tab" aria-selected="false">Setup Zone</button>
         <button type="button" data-view="after" role="tab" aria-selected="false" id="setupAfterTab" hidden>Before &amp; After</button>
       </div>
-      <a id="setupOpenFullChart" class="dg-sig-btn dg-sig-btn--ghost" href="chart.html">Full Chart ↗</a>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a id="setupShareWhatsApp" class="dg-sig-btn dg-sig-btn--primary" href="https://wa.me/" target="_blank" rel="noopener noreferrer" hidden>Share WhatsApp</a>
+        <a id="setupOpenFullChart" class="dg-sig-btn dg-sig-btn--ghost" href="chart.html">Full Chart ↗</a>
+      </div>
     </div>
     <div class="dg-setup-chart-box" id="setupDetailChartBox"></div>
     <div id="setupDetailLevels" class="dg-copy-grid"></div>
@@ -207,9 +210,8 @@
   });
 })();
 </script>
-<script src="dagbo-app-control.js?v=70"></script>
+<script src="dagbo-app-control.js?v=76"></script>
 <script src="dagbo-topdown.js?v=70"></script>
-<script src="firebase-sync.js"></script>
 <script src="pwa.js" defer></script>
 <script src="strategy-profiles.js"></script>
 <script src="dagbo-confluence.js"></script>
@@ -1571,6 +1573,28 @@
       : '';
     document.getElementById('setupDetailSub').textContent = modalStyle + modalAgree + ' · ' + (s.quality || 'UNRATED') + ' confidence (' + Number(s.confidence || 0) + '%)' + drText;
     document.getElementById('setupOpenFullChart').href = 'chart.html?pair=' + encodeURIComponent(s.pair);
+    var waModalBtn = document.getElementById('setupShareWhatsApp');
+    if (waModalBtn) {
+      var modalShareCtrl = window.DagboAppControl;
+      if (modalShareCtrl && typeof modalShareCtrl.getSignalShareLinks === 'function') {
+        var waModalLinks = modalShareCtrl.getSignalShareLinks({
+          pair: s.pair,
+          direction: s.final,
+          timeframe: timeframeLabel(currentSignalTF),
+          style: modalStyle,
+          confidence: s.confidence,
+          entry: (isBuy || isSell) ? s.entry : (s.close || '--'),
+          sl: (isBuy || isSell) ? s.sl : '--',
+          tp1: (isBuy || isSell) ? s.tp1 : '--',
+          tp2: (isBuy || isSell) ? s.tp2 : null,
+          topDown: s.topDown || (window.DagboTopDown && window.DagboTopDown.getCached ? window.DagboTopDown.getCached(s.pair, 30 * 60 * 1000) : null)
+        });
+        waModalBtn.href = waModalLinks.whatsappPublicShareUrl || waModalLinks.whatsappUrl;
+        waModalBtn.hidden = false;
+      } else {
+        waModalBtn.hidden = true;
+      }
+    }
 
     var warnEl = document.getElementById('setupDetailNewsWarn');
     var warnMsg = findUpcomingNewsWarning(s.pair);
@@ -1922,6 +1946,21 @@
 
       var cardTopDown = s.topDown || (window.DagboTopDown && window.DagboTopDown.getCached ? window.DagboTopDown.getCached(s.pair, 30 * 60 * 1000) : null);
       var cardTopDownHtml = buildTopDownStripHtml(cardTopDown);
+      var waShareHref = '';
+      if ((isBuy || isSell) && window.DagboAppControl && typeof window.DagboAppControl.getSignalShareLinks === 'function') {
+        waShareHref = window.DagboAppControl.getSignalShareLinks({
+          pair: s.pair,
+          direction: s.final,
+          timeframe: timeframeLabel(currentSignalTF),
+          style: cardStyleName,
+          confidence: s.confidence,
+          entry: Number(s.entry).toFixed(dp),
+          sl: Number(s.sl).toFixed(dp),
+          tp1: Number(s.tp1).toFixed(dp),
+          tp2: s.tp2 ? Number(s.tp2).toFixed(dp) : null,
+          topDown: cardTopDown
+        }).whatsappPublicShareUrl;
+      }
       var cardHtml =
         '<article class="dg-card dg-sig-card ' + cardTone + '">' +
           '<div class="dg-sig-head">' +
@@ -1939,6 +1978,7 @@
           '<div class="dg-sig-actions">' +
             ((isBuy || isSell) ? '<button type="button" class="dg-sig-btn ' + (taken ? 'dg-sig-btn--taken' : 'dg-sig-btn--primary') + '" data-dagbo-action="take-trade" data-pair="' + encodeURIComponent(s.pair) + '" data-signal="' + encodeURIComponent(s.final) + '" data-entry="' + Number(s.entry) + '" data-sl="' + Number(s.sl) + '" data-tp="' + Number(s.tp1) + '" data-strategy="' + encodeURIComponent(cardStyleName + (s.strategy ? ' · ' + s.strategy : '')) + '">' + (taken ? '✓ Taken · Open' : 'I took this trade') + '</button>' : '') +
             '<button type="button" class="dg-sig-btn" data-dagbo-action="details" data-pair="' + encodeURIComponent(s.pair) + '">Setup Details</button>' +
+            ((isBuy || isSell) && waShareHref ? '<a class="dg-sig-btn dg-sig-btn--ghost" href="' + waShareHref + '" target="_blank" rel="noopener noreferrer">Share</a>' : '') +
             ((isBuy || isSell) ? '<button type="button" class="dg-sig-btn dg-sig-btn--ghost" data-dagbo-action="copy" data-pair="' + encodeURIComponent(s.pair) + '" data-signal="' + encodeURIComponent(s.final) + '" data-entry="' + Number(s.entry) + '" data-sl="' + Number(s.sl) + '" data-tp="' + Number(s.tp1) + '" data-tp2="' + Number(s.tp2 || s.tp1) + '">Copy All</button>' : '') +
             '<a class="dg-sig-btn dg-sig-btn--ghost" href="chart.html?pair=' + encodeURIComponent(s.pair) + '">Chart</a>' +
           '</div>' +
@@ -2076,19 +2116,25 @@
       pair: s.pair,
       direction: s.final,
       timeframe: timeframeLabel(currentSignalTF),
-      style: scannerProfileName(),
+      style: s.styleName || scannerProfileName(),
       confidence: s.confidence,
       entry: s.entry,
       sl: s.sl,
       tp1: s.tp1,
-      tp2: s.tp2
+      tp2: s.tp2,
+      topDown: s.topDown || (window.DagboTopDown && window.DagboTopDown.getCached ? window.DagboTopDown.getCached(s.pair, 30 * 60 * 1000) : null)
     };
-    if (action === 'share-wa') {
-      var wa = ctrl.getSignalShareLinks(payload).whatsappUrl;
-      window.location.href = wa;
-    } else if (action === 'share-tg') {
-      var tg = ctrl.getSignalShareLinks(payload).telegramUrl;
-      window.location.href = tg;
+    if (action === 'share-wa' || action === 'share-tg') {
+      var targetUrl = action === 'share-wa'
+        ? (ctrl.getSignalShareLinks(payload).whatsappPublicShareUrl || ctrl.getSignalShareLinks(payload).whatsappUrl)
+        : ctrl.getSignalShareLinks(payload).telegramUrl;
+      var shareAnchor = document.createElement('a');
+      shareAnchor.href = targetUrl;
+      shareAnchor.target = '_blank';
+      shareAnchor.rel = 'noopener noreferrer';
+      document.body.appendChild(shareAnchor);
+      shareAnchor.click();
+      shareAnchor.remove();
     } else if (action === 'share-png') {
       try {
         var pngUrl = ctrl.renderChartSetupImage({

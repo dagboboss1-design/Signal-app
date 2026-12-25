@@ -387,6 +387,206 @@
     return true;
   }
 
+  var DUM_VOICE_PRESETS = {
+    standard: { label: "Standard", baseRate: 1.0, basePitch: 1.0, slot: 0 },
+    male:     { label: "Male", baseRate: 0.96, basePitch: 0.78, slot: 1 },
+    female:   { label: "Female", baseRate: 1.03, basePitch: 1.22, slot: 2 },
+    robot:    { label: "Robot", baseRate: 1.08, basePitch: 0.62, slot: 3 },
+    pidgin:   { label: "Naija Pidgin", baseRate: 0.97, basePitch: 1.06, slot: 4 },
+    calm:     { label: "Calm", baseRate: 0.86, basePitch: 0.92, slot: 5 }
+  };
+
+  function getDumVoiceSettings() {
+    var s = readJson("dagbo_settings", {}) || {};
+    return s && typeof s === "object" ? s : {};
+  }
+
+  function resolveDumSpeechParams(prefs) {
+    var s = prefs && typeof prefs === "object" ? prefs : getDumVoiceSettings();
+    var mode = DUM_VOICE_PRESETS[s.dumVoice] ? s.dumVoice : "standard";
+    var preset = DUM_VOICE_PRESETS[mode];
+    var languageMap = { en: "en-NG", pidgin: "en-NG", yo: "yo-NG", ig: "ig-NG", ha: "ha-NG" };
+    var lang = languageMap[s.language || "en"] || "en-NG";
+    var rawSpeed = Number(s.dumVoiceSpeed);
+    var rawPitch = Number(s.dumVoicePitch);
+    var speedMul = Number.isFinite(rawSpeed) && rawSpeed >= 0.5 && rawSpeed <= 1.8 ? rawSpeed : 1.0;
+    var pitchMul = Number.isFinite(rawPitch) && rawPitch >= 0.5 && rawPitch <= 1.8 ? rawPitch : 1.0;
+    var rate = Math.max(0.65, Math.min(1.5, Number((preset.baseRate * speedMul).toFixed(2))));
+    var pitch = Math.max(0.55, Math.min(1.65, Number((preset.basePitch * pitchMul).toFixed(2))));
+    return {
+      mode: mode,
+      label: preset.label,
+      lang: lang,
+      rate: rate,
+      pitch: pitch
+    };
+  }
+
+  function pickDumSpeechVoice(mode, lang, voicesList) {
+    var voices = Array.isArray(voicesList)
+      ? voicesList
+      : ((typeof window !== "undefined" && "speechSynthesis" in window && typeof window.speechSynthesis.getVoices === "function")
+          ? (window.speechSynthesis.getVoices() || [])
+          : []);
+    if (!voices.length) return null;
+    var mKey = DUM_VOICE_PRESETS[mode] ? mode : "standard";
+    var prefix = String(lang || "en-NG").split("-")[0].toLowerCase();
+    var matching = voices.filter(function (v) { return String(v.lang || "").toLowerCase().indexOf(prefix) === 0; });
+    var enVoices = voices.filter(function (v) { return /^en(-|_|$)/i.test(String(v.lang || "")); });
+    var candidates = matching.length ? matching : (enVoices.length ? enVoices : voices);
+    var priorityPatterns = {
+      standard: [/natural|premium|enhanced/i, /en[-_]ng|nigeria/i, /google|microsoft|en[-_]gb|en[-_]us/i],
+      female: [/\b(female|woman)\b|samantha|victoria|karen|moira|tessa|fiona|kate|serena|susan|zira|aria|jenny|libby|sonia|natasha|google uk english female/i, /\b(sfg|tpf|iol|fis)\b/i],
+      male: [/\b(male|man)\b|daniel|david|george|james|mark|alex|oliver|arthur|ryan|guy|thomas|google uk english male/i, /\b(rjs|gbd|tpd|tfn)\b/i],
+      robot: [/fred|albert|junior|whisper|robot|compact|espeak/i, /microsoft/i],
+      pidgin: [/nigeria|nigerian|en[-_]ng|lagos/i, /africa|en[-_]gh|en[-_]ke|en[-_]za/i, /en[-_]gb/i],
+      calm: [/natural|premium|enhanced|serena|samantha|daniel/i, /google|microsoft/i]
+    };
+    var list = priorityPatterns[mKey] || priorityPatterns.standard;
+    for (var pi = 0; pi < list.length; pi++) {
+      var rx = list[pi];
+      var found = candidates.find(function (v) {
+        return rx.test(String(v.name || "") + " " + String(v.lang || ""));
+      });
+      if (found) return found;
+    }
+    if (candidates.length > 1) {
+      var slot = DUM_VOICE_PRESETS[mKey].slot || 0;
+      return candidates[slot % candidates.length] || candidates[0];
+    }
+    return candidates[0] || null;
+  }
+
+  function formatDumSpeechText(text) {
+    var clean = String(text || "");
+    clean = clean.replace(/```[\s\S]*?```/g, " Code snippet omitted. ");
+    clean = clean.replace(/`([^`]+)`/g, "$1");
+    clean = clean.replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1");
+    clean = clean.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+    clean = clean.replace(/https?:\/\/\S+/g, "");
+    clean = clean.replace(/<[^>]*>/g, " ");
+    clean = clean.replace(/^#{1,6}\s+/gm, "");
+    clean = clean.replace(/^>\s?/gm, "");
+    clean = clean.replace(/^\s*[-*•]+\s+/gm, "");
+    clean = clean.replace(/\|/g, ", ");
+    clean = clean.replace(/[*_~]+/g, "");
+    clean = clean.replace(/[↗↙→←•◈⚡︎⚡▤✳▧◫🔔⚙👑↺]/g, " ");
+    clean = clean.replace(/\s+/g, " ").trim();
+    return clean;
+  }
+
+  var _dumKeepAliveTimer = null;
+  function clearDumSpeechKeepAlive() {
+    if (_dumKeepAliveTimer) {
+      clearInterval(_dumKeepAliveTimer);
+      _dumKeepAliveTimer = null;
+    }
+  }
+
+  function withDumSpeechVoices(callback) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      callback([]);
+      return;
+    }
+    var voices = (typeof window.speechSynthesis.getVoices === "function" && window.speechSynthesis.getVoices()) || [];
+    if (voices.length) {
+      callback(voices);
+      return;
+    }
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      var loaded = (typeof window.speechSynthesis.getVoices === "function" && window.speechSynthesis.getVoices()) || [];
+      callback(loaded);
+    }
+    if ("addEventListener" in window.speechSynthesis) {
+      var onLoaded = function () {
+        try { window.speechSynthesis.removeEventListener("voiceschanged", onLoaded); } catch (_) {}
+        finish();
+      };
+      try { window.speechSynthesis.addEventListener("voiceschanged", onLoaded); } catch (_) {}
+    }
+    setTimeout(finish, 260);
+  }
+
+  function stopDumSpeechPlayback() {
+    clearDumSpeechKeepAlive();
+    try {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch (_) {}
+  }
+
+  function speakDumText(text, opts) {
+    var options = opts && typeof opts === "object" ? opts : {};
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+      if (typeof options.onUnavailable === "function") options.onUnavailable();
+      return false;
+    }
+    var clean = formatDumSpeechText(text);
+    if (!clean) {
+      if (typeof options.onEnd === "function") options.onEnd();
+      return false;
+    }
+    var prefs = options.prefs || getDumVoiceSettings();
+    var p = resolveDumSpeechParams(prefs);
+
+    function startUtterance(voices) {
+      clearDumSpeechKeepAlive();
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+      var u = new SpeechSynthesisUtterance(clean);
+      var chosen = pickDumSpeechVoice(p.mode, p.lang, voices);
+      if (chosen) {
+        u.voice = chosen;
+        u.lang = chosen.lang || p.lang;
+      } else {
+        var prefix = String(p.lang || "en-NG").split("-")[0].toLowerCase();
+        u.lang = (prefix === "yo" || prefix === "ig" || prefix === "ha") ? "en-NG" : p.lang;
+      }
+      u.rate = p.rate;
+      u.pitch = p.pitch;
+      if (typeof options.onCreate === "function") options.onCreate(u, p, chosen);
+      u.onstart = function () {
+        clearDumSpeechKeepAlive();
+        _dumKeepAliveTimer = setInterval(function () {
+          try {
+            if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+            } else if (!window.speechSynthesis.speaking) {
+              clearDumSpeechKeepAlive();
+            }
+          } catch (_) { clearDumSpeechKeepAlive(); }
+        }, 10000);
+        if (typeof options.onStart === "function") options.onStart(u, p, chosen);
+      };
+      u.onpause = function () {
+        if (typeof options.onPause === "function") options.onPause(u);
+      };
+      u.onresume = function () {
+        if (typeof options.onResume === "function") options.onResume(u);
+      };
+      u.onend = function () {
+        clearDumSpeechKeepAlive();
+        if (typeof options.onEnd === "function") options.onEnd(u);
+      };
+      u.onerror = function (ev) {
+        clearDumSpeechKeepAlive();
+        if (typeof options.onError === "function") options.onError(ev, u);
+      };
+      try {
+        window.speechSynthesis.speak(u);
+      } catch (err) {
+        clearDumSpeechKeepAlive();
+        if (typeof options.onError === "function") options.onError(err, u);
+      }
+    }
+
+    withDumSpeechVoices(startUtterance);
+    return true;
+  }
+
   function navigateTo(url) {
     try { localStorage.setItem(NAV_CONFIRM_KEY, JSON.stringify({ url: url, at: Date.now() })); } catch (e) {}
     window.location.href = url;
@@ -412,7 +612,30 @@
     var decimals = /JPY$/.test(pair) ? 3 : /^(XAUUSD|BTCUSD|ETHUSD|US30|US100|US500)$/.test(pair) ? 2 : 5;
     function fmt(v) { return Number.isFinite(Number(v)) ? Number(v).toFixed(decimals) : "--"; }
 
-    var candles = rawCandles.length >= 12 ? rawCandles.map(function (c) {
+    if (rawCandles.length < 12) {
+      var uCanvas = document.createElement("canvas");
+      uCanvas.width = 1280;
+      uCanvas.height = 720;
+      var uCtx = uCanvas.getContext("2d");
+      uCtx.fillStyle = "#000000";
+      uCtx.fillRect(0, 0, uCanvas.width, uCanvas.height);
+      uCtx.strokeStyle = "#222222";
+      uCtx.lineWidth = 2;
+      uCtx.strokeRect(24, 24, uCanvas.width - 48, uCanvas.height - 48);
+      uCtx.fillStyle = "#FFFFFF";
+      uCtx.font = "bold 40px system-ui, -apple-system, sans-serif";
+      uCtx.textAlign = "center";
+      uCtx.fillText(pair + " " + tf + " · Chart Feed Unavailable", uCanvas.width / 2, uCanvas.height / 2 - 22);
+      uCtx.fillStyle = "#9CA3AF";
+      uCtx.font = "24px system-ui, -apple-system, sans-serif";
+      uCtx.fillText("No real market candles returned right now. No fake candles generated.", uCanvas.width / 2, uCanvas.height / 2 + 28);
+      uCtx.fillStyle = "#00FF88";
+      uCtx.font = "bold 20px system-ui, -apple-system, sans-serif";
+      uCtx.fillText("Tap Open Chart to view live TradingView.", uCanvas.width / 2, uCanvas.height / 2 + 78);
+      return uCanvas.toDataURL("image/png");
+    }
+
+    var candles = rawCandles.map(function (c) {
       return {
         open: Number(c.open),
         high: Number(c.high),
@@ -421,24 +644,7 @@
         volume: Number(c.volume || 1),
         datetime: String(c.datetime || "")
       };
-    }) : (function () {
-      var arr = [];
-      var base = pair === "XAUUSD" ? 3730 : pair === "BTCUSD" ? 46750 : pair === "GBPJPY" ? 208.40 : pair === "GBPUSD" ? 1.2910 : 1.0785;
-      var step = base * 0.0012;
-      var isSell = direction === "SELL";
-      var cur = base;
-      for (var i = 0; i < 42; i++) {
-        var wave = Math.sin(i * 0.42) * step * 1.4;
-        var trendBias = i > 18 ? (isSell ? -step * 0.36 : step * 0.36) : (isSell ? step * 0.15 : -step * 0.15);
-        var open = cur;
-        var close = open + trendBias + wave * 0.45;
-        var high = Math.max(open, close) + Math.abs(Math.cos(i)) * step * 0.65;
-        var low = Math.min(open, close) - Math.abs(Math.sin(i)) * step * 0.65;
-        arr.push({ open: open, high: high, low: low, close: close, volume: 100 + (i % 7) * 28, datetime: "Bar " + (i + 1) });
-        cur = close;
-      }
-      return arr;
-    })();
+    });
 
     var analysis = (opts && opts.analysis) || {};
     var lastClose = candles[candles.length - 1].close;
@@ -497,12 +703,15 @@
     var mainH = plotH * 0.84;
     var volTop = padT + mainH + 10;
     var volH = plotH - mainH - 14;
+    var projSlots = chartOnly ? 0 : 12;
+    var totalSlots = candles.length + projSlots;
+    var candleAreaW = plotW * (candles.length / totalSlots);
 
     function yOf(p) {
       return padT + (1 - (p - minP) / Math.max(1e-9, maxP - minP)) * mainH;
     }
     function xOf(i) {
-      return padL + (i + 0.5) * (plotW / candles.length);
+      return padL + (i + 0.5) * (plotW / totalSlots);
     }
 
     function drawZone(highP, lowP, fillRgba, borderCol, label) {
@@ -675,7 +884,7 @@
     }
 
     // 6. Candlesticks (STRICTLY Green #00FF88 up, Red #FF4444 down)
-    var cw = Math.max(7, Math.min(22, (plotW / candles.length) * 0.64));
+    var cw = Math.max(7, Math.min(22, (candleAreaW / candles.length) * 0.64));
     var maxVol = Math.max.apply(null, candles.map(function (c) { return c.volume || 1; })) || 1;
     for (var i = 0; i < candles.length; i++) {
       var c = candles[i];
@@ -706,8 +915,8 @@
       if (showStructure) {
         var bosInfo = analysis.bos || { label: direction === "SELL" ? "Bearish BOS" : "Bullish BOS", price: direction === "SELL" ? rangeLo + span * 0.28 : rangeHi - span * 0.28 };
         var chochInfo = analysis.choch || { label: direction === "SELL" ? "Bearish CHoCH" : "Bullish CHoCH", price: (rangeHi + rangeLo) / 2 };
-        drawStructTag(chochInfo, "#F59E0B", 0.14, 0.48);
-        drawStructTag(bosInfo, direction === "SELL" ? "#FF4444" : "#00FF88", 0.45, 0.85);
+        drawStructTag(chochInfo, "#F59E0B", 0.12, 0.44);
+        drawStructTag(bosInfo, direction === "SELL" ? "#FF4444" : "#00FF88", 0.40, 0.76);
       }
 
       // Highlight pattern candle if candlePattern was confirmed
@@ -736,6 +945,107 @@
         drawHoriz(tp2, "#2196F3", "TP2", true);
         drawHoriz(tp3, "#2196F3", "TP3", true);
         drawHoriz(invalidation, "#F59E0B", "INVALIDATION", true);
+      }
+
+      // 8b. Projected Price Path ("The Way It Goes")
+      var drawPathArrow = function (pts, color, dashed, labelText, labelOffsetY) {
+        if (!pts || pts.length < 2) return;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 3.2;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        if (dashed) ctx.setLineDash([10, 7]);
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (var k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Waypoint dots
+        for (var d = 1; d < pts.length - 1; d++) {
+          ctx.beginPath();
+          ctx.arc(pts[d].x, pts[d].y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Arrowhead
+        var a1 = pts[pts.length - 2], a2 = pts[pts.length - 1];
+        var ang = Math.atan2(a2.y - a1.y, a2.x - a1.x);
+        var headLen = 14;
+        ctx.beginPath();
+        ctx.moveTo(a2.x, a2.y);
+        ctx.lineTo(a2.x - headLen * Math.cos(ang - 0.45), a2.y - headLen * Math.sin(ang - 0.45));
+        ctx.lineTo(a2.x - headLen * Math.cos(ang + 0.45), a2.y - headLen * Math.sin(ang + 0.45));
+        ctx.closePath();
+        ctx.fill();
+
+        if (labelText) {
+          ctx.font = "800 13px Inter, system-ui, sans-serif";
+          ctx.textAlign = "right";
+          var lx = Math.min(W - padR - 8, a2.x - 4);
+          var ly = Math.max(padT + 18, Math.min(padT + mainH - 10, a2.y + (labelOffsetY || -12)));
+          ctx.fillStyle = "rgba(0,0,0,0.82)";
+          var lw = ctx.measureText(labelText).width + 12;
+          ctx.fillRect(lx - lw + 6, ly - 13, lw, 19);
+          ctx.fillStyle = color;
+          ctx.fillText(labelText, lx, ly);
+        }
+        ctx.restore();
+      };
+
+      var lastIdx = candles.length - 1;
+      var xNow = xOf(lastIdx);
+      var xEnd = padL + plotW - 18;
+      var projSpan = Math.max(40, xEnd - xNow);
+      var yNow = yOf(lastClose);
+
+      // Vertical divider separating live candles from projected scenario zone
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(xNow + cw * 0.65, padT);
+      ctx.lineTo(xNow + cw * 0.65, padT + mainH);
+      ctx.stroke();
+      ctx.fillStyle = "#777777";
+      ctx.font = "700 12px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("PROJECTED PATH", xNow + projSpan * 0.54, padT + 20);
+      ctx.restore();
+
+      if (direction === "BUY") {
+        var pullbackBuy = entry < lastClose ? entry : lastClose - span * 0.08;
+        drawPathArrow([
+          { x: xNow, y: yNow },
+          { x: xNow + projSpan * 0.20, y: yOf(Math.max(minP, Math.min(maxP, pullbackBuy))) },
+          { x: xNow + projSpan * 0.48, y: yOf(tp1) },
+          { x: xNow + projSpan * 0.72, y: yOf(tp1 + (tp2 - tp1) * 0.35) },
+          { x: xNow + projSpan * 0.96, y: yOf(tp2) }
+        ], "#00FF88", true, "BULL PATH → TP2", -12);
+      } else if (direction === "SELL") {
+        var pullbackSell = entry > lastClose ? entry : lastClose + span * 0.08;
+        drawPathArrow([
+          { x: xNow, y: yNow },
+          { x: xNow + projSpan * 0.20, y: yOf(Math.max(minP, Math.min(maxP, pullbackSell))) },
+          { x: xNow + projSpan * 0.48, y: yOf(tp1) },
+          { x: xNow + projSpan * 0.72, y: yOf(tp1 + (tp2 - tp1) * 0.35) },
+          { x: xNow + projSpan * 0.96, y: yOf(tp2) }
+        ], "#FF4444", true, "BEAR PATH → TP2", 20);
+      } else {
+        var upTgt = Number.isFinite(bsl) ? bsl : lastClose + span * 0.28;
+        var dnTgt = Number.isFinite(ssl) ? ssl : lastClose - span * 0.28;
+        drawPathArrow([
+          { x: xNow, y: yNow },
+          { x: xNow + projSpan * 0.45, y: yOf(Math.max(minP, Math.min(maxP, upTgt))) },
+          { x: xNow + projSpan * 0.95, y: yOf(Math.max(minP, Math.min(maxP, upTgt + span * 0.22))) }
+        ], "#00FF88", true, "IF BREAK ↑", -12);
+        drawPathArrow([
+          { x: xNow, y: yNow },
+          { x: xNow + projSpan * 0.45, y: yOf(Math.max(minP, Math.min(maxP, dnTgt))) },
+          { x: xNow + projSpan * 0.95, y: yOf(Math.max(minP, Math.min(maxP, dnTgt - span * 0.22))) }
+        ], "#FF4444", true, "IF BREAK ↓", 20);
       }
     }
 
@@ -830,7 +1140,12 @@
       36, H - 22
     );
     ctx.textAlign = "right";
-    ctx.fillText(liveData ? ("Source: " + sourceLabel) : "Illustrative diagram — verify live chart", W - 32, H - 22);
+    ctx.fillText(
+      liveData
+        ? ("Source: " + sourceLabel + (chartOnly ? "" : " · Dashed path = scenario only"))
+        : "Illustrative diagram — verify live chart",
+      W - 32, H - 22
+    );
 
     var outUrl = "";
     try {
@@ -1807,6 +2122,15 @@
       rr = "1:" + (Math.abs(Number(tp1) - Number(entry)) / Math.abs(Number(entry) - Number(sl))).toFixed(2);
     }
     var shareUrl = getShareAppUrl();
+    var tdLines = [];
+    if (sig && sig.topDown && sig.topDown.verdict) {
+      var td = sig.topDown;
+      var parts = [];
+      if (td.daily && td.daily.label) parts.push("1D: " + td.daily.label);
+      if (td.h4 && td.h4.label) parts.push("4H POI: " + td.h4.label + (td.h4.zoneText && td.h4.zoneText !== "—" ? " (" + td.h4.zoneText + ")" : ""));
+      if (td.m15 && td.m15.label) parts.push("15M: " + td.m15.label);
+      tdLines.push("Top-Down: " + (td.verdict.label || "MIXED") + (parts.length ? " | " + parts.join(" · ") : ""));
+    }
     var lines = [
       "◈ DAGBO SIGNAL · " + pair + " (" + tf + ")",
       "Direction: " + dir + (sig && sig.confidence ? " · Confidence: " + sig.confidence + "%" : ""),
@@ -1815,9 +2139,10 @@
       "Stop Loss: " + sl,
       "Take Profit 1: " + tp1,
       tp2 != null ? ("Take Profit 2: " + tp2) : null,
-      "Risk : Reward: " + rr,
+      "Risk : Reward: " + rr
+    ].concat(tdLines).concat([
       "App: " + shareUrl
-    ].filter(Boolean);
+    ]).filter(Boolean);
     return lines.join("\n");
   }
 
@@ -2429,7 +2754,13 @@
     notifySignalDetected: notifySignalDetected,
     pollAutoScanner: pollAutoScanner,
     triggerAutoScanNext: triggerAutoScanNext,
-    getCachedAutoScanState: getCachedAutoScanState
+    getCachedAutoScanState: getCachedAutoScanState,
+    DUM_VOICE_PRESETS: DUM_VOICE_PRESETS,
+    resolveDumSpeechParams: resolveDumSpeechParams,
+    pickDumSpeechVoice: pickDumSpeechVoice,
+    formatDumSpeechText: formatDumSpeechText,
+    stopDumSpeechPlayback: stopDumSpeechPlayback,
+    speakDumText: speakDumText
   };
 
   // Expose top-level aliases so DUM / console commands can call them directly

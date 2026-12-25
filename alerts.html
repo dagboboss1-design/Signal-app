@@ -122,9 +122,8 @@
 <a class="dg-tab" href="index.html"><span class="dg-tab__icon">◈</span>Home</a><a class="dg-tab" aria-current="page" href="signals.html"><span class="dg-tab__icon">⚡︎</span>Signals</a><a class="dg-tab" href="chart.html"><span class="dg-tab__icon">▥</span>Chart</a><a class="dg-tab" href="news.html"><span class="dg-tab__icon">📰</span>News</a><a class="dg-tab" href="boss1.html"><span class="dg-tab__icon">👑</span>BOSS1</a><a class="dg-tab" href="ai.html"><span class="dg-tab__icon">✦</span>AI</a>
 </nav>
 
-<script src="dagbo-app-control.js?v=70"></script>
+<script src="dagbo-app-control.js?v=71"></script>
 <script src="dagbo-topdown.js?v=70"></script>
-<script src="firebase-sync.js"></script>
 <script>
 (function(){
   'use strict';
@@ -528,6 +527,33 @@
           : (dMeta.shortDate + ' · ' + srcTxt + 'Received ' + new Date(o.createdAt).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' }) + ' WAT');
       foot.appendChild(meta);
 
+      var actWrap = document.createElement('div');
+      actWrap.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
+
+      if (typeof ctrl.getSignalShareLinks === 'function') {
+        var tdShare = o.topDown || (window.DagboTopDown && window.DagboTopDown.getCached ? window.DagboTopDown.getCached(o.pair, 24 * 3600 * 1000) : null);
+        var waLink = ctrl.getSignalShareLinks({
+          pair: o.pair,
+          direction: o.direction,
+          timeframe: o.timeframe,
+          style: o.profile || '',
+          confidence: o.confidence,
+          entry: o.entry,
+          sl: o.sl,
+          tp1: o.tp1,
+          tp2: o.tp2,
+          topDown: tdShare
+        }).whatsappPublicShareUrl;
+        var shareBtn = document.createElement('a');
+        shareBtn.className = 'dg-btn';
+        shareBtn.href = waLink;
+        shareBtn.target = '_blank';
+        shareBtn.rel = 'noopener noreferrer';
+        shareBtn.style.cssText = 'min-height:32px;padding:0 11px;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center';
+        shareBtn.textContent = 'Share WhatsApp';
+        actWrap.appendChild(shareBtn);
+      }
+
       if (typeof ctrl.setSignalOutcomeTaken === 'function') {
         var toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
@@ -538,9 +564,10 @@
           ctrl.setSignalOutcomeTaken(o.id, !o.taken);
           renderSignalOutcomes();
         };
-        foot.appendChild(toggleBtn);
+        actWrap.appendChild(toggleBtn);
       }
 
+      if (actWrap.children.length) foot.appendChild(actWrap);
       row.appendChild(foot);
       container.appendChild(row);
     });

@@ -6,7 +6,8 @@ const { GoogleGenAI } = require("@google/genai");
 const { getRedis: getSharedRedis } = require("../lib/redis");
 const { resolveVapidKeys, configureVapid: configureSharedVapid } = require("../lib/vapid");
 const confluence = require("../public/dagbo-confluence.js");
-const { buildDumSystemPrompt, buildDumQuestionGuidance } = require("../lib/dum-brain");
+const { buildDumSystemPrompt, buildDumQuestionGuidance, routeDumTask } = require("../lib/dum-brain");
+const { generateOrEditImage, getImageProviderStatus } = require("../lib/dum-image-engine");
 const {
   getForexMarketStatus,
   isForexWeekendQuestion,
@@ -148,12 +149,11 @@ function isGeminiKeyError(err) {
   return /API_KEY_INVALID|API key not valid|PERMISSION_DENIED|403|INVALID_ARGUMENT/i.test(msg);
 }
 
-function getConfiguredAIProviders(clientGeminiKey) {
-  const hasClientGemini = !!sanitizeApiKey(clientGeminiKey);
+function getConfiguredAIProviders() {
   return {
     openai: !!sanitizeApiKey(process.env.OPENAI_API_KEY || process.env.OPEN_API_KEY),
     claude: !!sanitizeApiKey(process.env.ANTHROPIC_API_KEY),
-    gemini: (getGeminiApiKeys().length > 0) || hasClientGemini,
+    gemini: getGeminiApiKeys().length > 0,
     groq: !!sanitizeApiKey(process.env.GROQ_API_KEY)
   };
 }
@@ -169,7 +169,6 @@ function chooseAIProvider(task) {
 
 const providerCooldownUntil = Object.create(null);
 const groqModelsCache = { fetchedAt: 0, ids: [] };
-let openaiImageExhaustedUntil = 0;
 let lastAIError = "";
 
 async function getAvailableGroqModels(key) {
@@ -270,7 +269,7 @@ function buildCompactGroqSystem(rawSystem, hasImage) {
   const dept = deptMatch ? deptMatch[1].trim() : "assistant";
   const parts = [
     "You are DUM, the AI assistant in DAGBO SIGNAL for " + userName + " (" + dept + "). Be calm, clear, direct, and concise. Reply in English by default unless the user writes in Nigerian Pidgin or prefers another language.",
-    "RULES: Never invent live prices, setups, Entry/SL/TP, or news. Use only verified supplied live market data (free feeds + credit-guarded Twelve Data failover). Do not append your own timestamp footer (the server adds it). DAGBO SIGNAL renders chart setup PNGs and AI images directly in chat — never say you cannot generate or send image files directly.",
+    "RULES: Never invent live prices, setups, Entry/SL/TP, or news. Never use Twelve Data inside DUM chat — use only verified supplied live market data (TradingView / Binance / Swissquote / Yahoo). Do not append your own timestamp footer (the server adds it). DAGBO SIGNAL renders chart setup PNGs and AI images directly in chat — never say you cannot generate or send image files directly.",
     hasImage
       ? "IMAGE MODE: Inspect ONLY the attached image pixels directly (chart, photo, screenshot, text, flyer, etc.). Never assume the photo is the app's background chart tab or borrow a pair, timeframe, or price from background app state unless literally readable inside the image. For charts, give a structured breakdown across ALL visible elements (Pair/Timeframe if legible—if missing ask 'Which pair is this? Which timeframe?', Trend, Candlestick & Chart Patterns like Double Top/Bottom, Triangles, Wedges, Flags, Engulfing/Pin bars; Support/Resistance, Breakout levels, VWAP, RSI/MACD/Bollinger, Volume, Liquidity/SMC if present, and Bias). If faint marks appear say 'I see hidden: ...'. If unreadable say 'Image too blurry, send clearer one'."
       : "STYLE: Answer the exact question first in 1-4 sharp sentences unless detailed steps are requested."
@@ -329,56 +328,79 @@ function compactMessagesForGroq(messages, hasImage, modelId, minimalMode) {
   return { messages: out, lastUserText: userText };
 }
 
-async function callAIProvider(provider, messages, maxTokens, timeoutMs, image, clientKey) {
-  const outputLimit = Number.isInteger(maxTokens) ? Math.max(80, Math.min(900, maxTokens)) : 650;
+async function callAIProvider(provider, messages, maxTokens, timeoutMs, image) {
+  const outputLimit = Number.isInteger(maxTokens) ? Math.max(80, Math.min(2048, maxTokens)) : 900;
   const systemMessage = messages.find(function (m) { return m.role === "system"; });
   const conversation = messages.filter(function (m) { return m.role !== "system"; });
 
   if (provider === "gemini") {
-    const validClientKey = sanitizeApiKey(clientKey);
-    const keys = validClientKey ? [validClientKey].concat(getGeminiApiKeys()) : getGeminiApiKeys();
+    const keys = getGeminiApiKeys();
     if (!keys.length) {
       return {
-        answer: "Oga, I am DUM, your DAGBO SIGNAL assistant! While my online AI API key is pending configuration in environment variables, I am fully operational to help you analyze charts, read market structure, review risk management, and track signals. What pair or strategy are we looking at today?",
+        answer: "Oga, I am DUM, your DAGBO SIGNAL assistant! My online Gemini API key is not configured on the server yet. Please add `GEMINI_API_KEY` in Settings → Secrets to unlock full AI reasoning.",
         provider: "dagbo-smart-fallback",
         model: "dum-native-engine"
       };
     }
-    const model = resolveGeminiModel();
-    const contents = conversation.map(function (m, index) {
-      const parts = [{ text: String(m.content || "") }];
-      if (m.role === "user" && image && index === conversation.length - 1) {
-        parts.push({ inlineData: { mimeType: image.mimeType, data: image.data } });
-      }
-      return { role: m.role === "assistant" ? "model" : "user", parts: parts };
-    });
+    const primaryModel = resolveGeminiModel();
+    const modelsToTry = Array.from(new Set([primaryModel, "gemini-3.5-flash-lite"]));
+    const requestTimeout = Number.isFinite(timeoutMs) ? Math.max(2000, Math.min(28000, timeoutMs)) : 14000;
+
+    // Build clean multi-turn transcript + current multimodal input for Gemini Interactions API
+    const priorTurns = conversation.slice(0, -1);
+    const lastTurn = conversation[conversation.length - 1] || { role: "user", content: "" };
+    const transcriptPrefix = priorTurns.length
+      ? "CONVERSATION HISTORY:\n" + priorTurns.map(function (m) {
+          return (m.role === "assistant" ? "DUM" : "USER") + ": " + String(m.content || "");
+        }).join("\n") + "\n\nCURRENT USER MESSAGE:\n"
+      : "";
+    const finalUserText = transcriptPrefix + String(lastTurn.content || "");
+
+    const interactionInput = image
+      ? [
+          { type: "image", mime_type: image.mimeType, data: image.data },
+          { type: "text", text: finalUserText }
+        ]
+      : finalUserText;
 
     let lastErr = null;
     for (const key of keys) {
-      try {
-        const ai = new GoogleGenAI({
-          apiKey: key,
-          httpOptions: { headers: { "User-Agent": "aistudio-build" } }
-        });
-        const response = await ai.models.generateContent({
-          model: model,
-          contents: contents,
-          config: {
-            systemInstruction: systemMessage ? systemMessage.content : undefined
+      const ai = new GoogleGenAI({
+        apiKey: key,
+        httpOptions: {
+          timeout: requestTimeout,
+          retryOptions: { attempts: 1 },
+          headers: { "User-Agent": "aistudio-build" }
+        }
+      });
+      for (const candidateModel of modelsToTry) {
+        try {
+          const interaction = await ai.interactions.create(
+            {
+              model: candidateModel,
+              system_instruction: systemMessage ? systemMessage.content : undefined,
+              input: interactionInput,
+              store: false
+            },
+            { maxRetries: 0, timeout: requestTimeout }
+          );
+          const answer = String((interaction && interaction.output_text) || "").trim();
+          if (!answer) throw new Error("Gemini returned an empty answer");
+          return { answer: answer, provider: "gemini", model: candidateModel };
+        } catch (err) {
+          lastErr = err;
+          const msg = String((err && err.message) || "");
+          if (isGeminiKeyError(err)) break;
+          if (/429|limit:\s*0|quota|free tier|not found|unavailable/i.test(msg) && candidateModel !== "gemini-3.5-flash-lite") {
+            continue;
           }
-        });
-        const answer = (response && response.text ? response.text : "").trim();
-        if (!answer) throw new Error("Gemini returned an empty answer");
-        return { answer: answer, provider: "gemini", model: model };
-      } catch (err) {
-        lastErr = err;
-        if (isGeminiKeyError(err)) continue;
-        throw err;
+          throw err;
+        }
       }
     }
     if (lastErr && isGeminiKeyError(lastErr)) {
       return {
-        answer: "Oga, I am DUM, your DAGBO SIGNAL assistant! I am ready to help you read price action, SMC order blocks, FVG, risk calculation, and trading discipline. How can I help your trades today?",
+        answer: "Oga, the server Gemini API key looks invalid or lacks permission. Please update `GEMINI_API_KEY` in Settings → Secrets.",
         provider: "dagbo-smart-fallback",
         model: "dum-native-engine"
       };
@@ -606,181 +628,65 @@ module.exports = async function handler(req, res) {
 
     if (req.method === "POST" && action === "generate-image") {
       const body = req.body || {};
-      const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 1200) : "";
-      if (!prompt) return res.status(400).json({ error: "Describe the image you want DUM to create." });
+      const rawPrompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 1200) : "";
+      if (!rawPrompt) {
+        return res.status(400).json({ success: false, code: "missing_prompt", error: "Please describe the image you want DUM to create or edit." });
+      }
+      if (body.image && typeof body.image === "object") {
+        const imgMime = String(body.image.mimeType || "").toLowerCase();
+        const imgData = typeof body.image.data === "string" ? body.image.data.trim() : "";
+        if (!["image/jpeg", "image/png", "image/webp"].includes(imgMime) || !imgData || imgData.length > 5200000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imgData)) {
+          return res.status(400).json({ success: false, code: "invalid_image", error: "Uploaded image must be a valid JPEG, PNG, or WEBP file under 4 MB." });
+        }
+      }
       const rate = await checkAiRateLimit(req);
-      if (!rate.allowed) return res.status(429).json({ error: "DUM is receiving too many requests. Please wait before creating another image." });
-
-      let editImage = null;
-      if (body.image && ["image/jpeg", "image/png", "image/webp"].includes(body.image.mimeType) &&
-          typeof body.image.data === "string" && body.image.data.length <= 3800000 &&
-          /^[A-Za-z0-9+/]+={0,2}$/.test(body.image.data)) {
-        editImage = { mimeType: body.image.mimeType, data: body.image.data };
+      if (!rate.allowed) {
+        return res.status(429).json({
+          success: false,
+          code: "rate_limited",
+          error: "DUM is receiving too many image requests. Please wait a moment before trying again."
+        });
       }
-
-      const geminiKeys = getGeminiApiKeys();
-      const openaiKey = sanitizeApiKey(process.env.OPENAI_API_KEY || process.env.OPEN_API_KEY);
-
-      if (geminiKeys.length) {
-        for (const gKey of geminiKeys) {
-          try {
-            const ai = new GoogleGenAI({
-              apiKey: gKey,
-              httpOptions: { headers: { "User-Agent": "aistudio-build" } }
-            });
-            const contents = editImage
-              ? { parts: [{ inlineData: { data: editImage.data, mimeType: editImage.mimeType } }, { text: prompt }] }
-              : { parts: [{ text: prompt }] };
-            const response = await ai.models.generateContent({
-              model: sanitizeModelName(process.env.GEMINI_IMAGE_MODEL, "gemini-3.1-flash-lite-image"),
-              contents: contents,
-              config: { imageConfig: { aspectRatio: "1:1" } }
-            });
-            const parts = response && response.candidates && response.candidates[0] && response.candidates[0].content && response.candidates[0].content.parts || [];
-            const imagePart = parts.find(function (p) { return p && !p.thought && p.inlineData && p.inlineData.data; });
-            if (imagePart && imagePart.inlineData) {
-              return res.status(200).json({
-                success: true,
-                provider: "gemini",
-                image: "data:" + (imagePart.inlineData.mimeType || "image/png") + ";base64," + imagePart.inlineData.data,
-                prompt: prompt
-              });
-            }
-          } catch (geminiImgErr) {
-            if (isGeminiKeyError(geminiImgErr)) continue;
-            break;
-          }
-        }
+      const genResult = await generateOrEditImage({
+        prompt: body.prompt,
+        image: body.image,
+        style: body.style,
+        aspectRatio: body.aspectRatio,
+        quality: body.quality,
+        highQuality: body.highQuality
+      });
+      if (!genResult.ok) {
+        return res.status(genResult.status || 502).json({
+          success: false,
+          code: genResult.code || "image_failed",
+          error: genResult.error,
+          details: genResult.details
+        });
       }
-
-      let lastOpenAiErr = "The image service could not create this image.";
-      let lastOpenAiStatus = 502;
-      if (openaiKey && !editImage && Date.now() > openaiImageExhaustedUntil) {
-        const openaiImageModels = Array.from(new Set([
-          sanitizeModelName(process.env.OPENAI_IMAGE_MODEL, ""),
-          "gpt-image-1",
-          "dall-e-3"
-        ].filter(Boolean)));
-        for (const imgModel of openaiImageModels) {
-          try {
-            const payload = imgModel === "dall-e-3" || imgModel === "dall-e-2"
-              ? { model: imgModel, prompt: prompt, n: 1, size: "1024x1024" }
-              : { model: imgModel, prompt: prompt, size: "1024x1024", quality: "medium", output_format: "jpeg" };
-            const imageResponse = await fetch("https://api.openai.com/v1/images/generations", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Authorization: "Bearer " + openaiKey },
-              body: JSON.stringify(payload),
-              signal: AbortSignal.timeout(25000)
-            });
-            const imageResult = await imageResponse.json().catch(function () { return {}; });
-            if (!imageResponse.ok) {
-              const errMsg = (imageResult && imageResult.error && imageResult.error.message) || lastOpenAiErr;
-              lastOpenAiErr = errMsg;
-              lastOpenAiStatus = imageResponse.status === 429 ? 429 : 502;
-              if (imageResponse.status === 429 || /credit|billing|quota|no credits/i.test(errMsg)) {
-                if (/credit|billing|quota|no credits/i.test(errMsg)) {
-                  openaiImageExhaustedUntil = Date.now() + 60 * 60 * 1000;
-                }
-                break;
-              }
-              if ([400, 401, 403, 404].includes(imageResponse.status)) {
-                continue;
-              }
-              break;
-            }
-            const item = imageResult && imageResult.data && imageResult.data[0];
-            const encoded = item && item.b64_json;
-            if (typeof encoded === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
-              return res.status(200).json({
-                success: true,
-                provider: "openai",
-                image: "data:" + (imgModel === "dall-e-3" || imgModel === "dall-e-2" ? "image/png" : "image/jpeg") + ";base64," + encoded,
-                prompt: prompt
-              });
-            }
-            if (item && typeof item.url === "string" && item.url.startsWith("https://")) {
-              return res.status(200).json({ success: true, provider: "openai", image: item.url, prompt: prompt });
-            }
-          } catch (openAiErr) {
-            lastOpenAiErr = openAiErr && openAiErr.message ? openAiErr.message : lastOpenAiErr;
-          }
-        }
-      }
-
-      let freeErrMsg = "";
-      let freeStatus = 502;
-      if (!editImage) {
-        try {
-          const seed = Math.floor(Math.random() * 1000000);
-          const sharpPrompt = (prompt + ", high resolution, ultra sharp focus, crisp clean details, clear lighting").slice(0, 1000);
-          const pollinationsKey = sanitizeApiKey(process.env.POLLINATIONS_API_KEY);
-          const tryUrls = pollinationsKey
-            ? [
-                "https://gen.pollinations.ai/image/" + encodeURIComponent(sharpPrompt) + "?width=1024&height=1024&model=flux&enhance=true&nologo=true&seed=" + seed,
-                "https://gen.pollinations.ai/image/" + encodeURIComponent(sharpPrompt) + "?width=1024&height=1024&nologo=true&seed=" + seed
-              ]
-            : [
-                "https://image.pollinations.ai/prompt/" + encodeURIComponent(sharpPrompt) + "?width=1024&height=1024&model=flux&enhance=true&nologo=true&seed=" + seed,
-                "https://image.pollinations.ai/prompt/" + encodeURIComponent(sharpPrompt) + "?width=1024&height=1024&nologo=true&seed=" + seed
-              ];
-          const freeHeaders = pollinationsKey ? { Authorization: "Bearer " + pollinationsKey } : undefined;
-          let freeRes = null;
-          for (const candidateUrl of tryUrls) {
-            try {
-              const attempt = await fetch(candidateUrl, { headers: freeHeaders, signal: AbortSignal.timeout(24000) });
-              const attemptCt = String(attempt.headers.get("content-type") || "").toLowerCase();
-              freeRes = attempt;
-              if (attempt.ok && attemptCt.startsWith("image/")) break;
-              if (attempt.status === 429 || attempt.status === 402) break;
-            } catch (_) {}
-          }
-          const ct = freeRes ? String(freeRes.headers.get("content-type") || "").toLowerCase() : "";
-          if (freeRes && freeRes.ok && ct.startsWith("image/")) {
-            const buf = Buffer.from(await freeRes.arrayBuffer());
-            const isJpeg = buf.length > 1024 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-            const isPng = buf.length > 1024 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
-            const isWebp = buf.length > 1024 && buf.slice(0, 4).toString("ascii") === "RIFF" && buf.slice(8, 12).toString("ascii") === "WEBP";
-            if (isJpeg || isPng || isWebp) {
-              const cleanMime = isPng ? "image/png" : (isWebp ? "image/webp" : "image/jpeg");
-              return res.status(200).json({
-                success: true,
-                provider: "pollinations-free",
-                image: "data:" + cleanMime + ";base64," + buf.toString("base64"),
-                prompt: prompt
-              });
-            }
-          } else if (freeRes) {
-            const rawErr = await freeRes.text().catch(function () { return ""; });
-            let parsedErr = "";
-            try {
-              const freeJson = JSON.parse(rawErr);
-              parsedErr = (freeJson && freeJson.error && freeJson.error.message) || freeJson.message || "";
-            } catch (_) {}
-            freeStatus = freeRes.status === 429 || freeRes.status === 402 ? 429 : 502;
-            if (parsedErr && /free limit|retry after|rate limit/i.test(parsedErr)) {
-              freeErrMsg = "Free AI image service cooldown: 1 image every ~45 seconds per IP. Wait a moment and retry (live trading charts have no limit).";
-            } else {
-              freeErrMsg = "Free AI image service is temporarily busy (" + freeRes.status + "). Retry in ~45 seconds (live trading charts always work with no limit).";
-            }
-          }
-        } catch (freeErr) {
-          freeErrMsg = "Free AI image service timed out (" + (freeErr && freeErr.message ? freeErr.message : "timeout") + "). Please retry in a moment.";
-        }
-      }
-
-      return res.status(editImage ? 400 : (freeStatus || lastOpenAiStatus)).json({
-        error: editImage
-          ? "Editing an uploaded image requires an active Gemini API key, while live trading charts and free AI images work without one."
-          : (freeErrMsg || "AI image service is temporarily unavailable. Retry in ~45 seconds — live trading charts work anytime without limits.")
+      return res.status(200).json({
+        success: true,
+        provider: genResult.provider,
+        model: genResult.model,
+        mimeType: genResult.mimeType,
+        image: genResult.image,
+        prompt: genResult.prompt,
+        enhancedPrompt: genResult.enhancedPrompt,
+        style: genResult.style,
+        styleLabel: genResult.styleLabel,
+        aspectRatio: genResult.aspectRatio,
+        mode: genResult.mode
       });
     }
 
     if (req.method === "GET" && action === "health") {
       const aiProviders = getConfiguredAIProviders();
+      const imageProviders = getImageProviderStatus();
       const vapidInfo = await resolveVapidKeys().catch(function () { return null; });
       const checks = {
         ai: Object.keys(aiProviders).some(function (name) { return aiProviders[name]; }),
         aiProviders: aiProviders,
+        activeTextModel: resolveGeminiModel(),
+        imageProviders: imageProviders,
         lastAIError: lastAIError || undefined,
         pushPublicKey: !!(vapidInfo && vapidInfo.publicKey),
         pushPrivateKey: !!(vapidInfo && vapidInfo.privateKey),
@@ -799,7 +705,7 @@ module.exports = async function handler(req, res) {
           push: checks.pushPublicKey && checks.pushPrivateKey && checks.pushSubject && checks.pushStorage,
           scanner: checks.marketData && checks.pushPublicKey && checks.pushPrivateKey && checks.pushSubject && checks.cronSecret
         },
-        note: "Server readiness checked across Binance, Swissquote, Yahoo, and credit-guarded Twelve Data failover."
+        note: "Server readiness checked across TradingView, Binance, Swissquote, and Yahoo live feeds."
       });
     }
 
@@ -932,9 +838,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === "POST" && action === "ask-ai") {
-      const { question, name, subscription, marketContext, history, task, memory, geminiApiKey, apiKey } = req.body || {};
-      const reqBodyGeminiKey = sanitizeApiKey(geminiApiKey || apiKey);
-      if (typeof question !== "string" || !question.trim() || question.length > 3500) {
+      const { question, name, subscription, marketContext, history, task, memory, hasRecentImage, hasRecentGeneratedImage } = req.body || {};
+      if (typeof question !== "string" || !question.trim() || question.length > 4000) {
         return res.status(400).json({ error: "A valid question is required" });
       }
       let image = null;
@@ -1014,9 +919,9 @@ module.exports = async function handler(req, res) {
 
       const safeMarketContext = typeof marketContext === "string" ? marketContext.slice(0, image ? 450 : 1400) : "";
       const safeName = typeof name === "string" ? name.replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 32) : "Oga";
-      const safeMemory = typeof memory === "string" ? memory.replace(/[<>]/g, "").slice(0, image ? 600 : 1000) : "";
-      const historyLimit = image ? 2 : 8;
-      const historyCharCap = image ? 240 : 500;
+      const safeMemory = typeof memory === "string" ? memory.replace(/[<>]/g, "").slice(0, image ? 600 : 1400) : "";
+      const historyLimit = image ? 3 : 12;
+      const historyCharCap = image ? 320 : 1200;
       const safeHistory = Array.isArray(history) ? history.slice(-historyLimit).filter(function (item) {
         return item && (item.role === "user" || item.role === "assistant") &&
           typeof item.content === "string" && item.content.trim().length > 0;
@@ -1025,6 +930,12 @@ module.exports = async function handler(req, res) {
       }) : [];
       const validTasks = ["assistant", "boss1", "signals", "journal", "news", "fast"];
       const selectedTask = validTasks.includes(String(task || "").toLowerCase()) ? String(task).toLowerCase() : "assistant";
+
+      const routed = routeDumTask(question, {
+        hasImage: !!image,
+        hasRecentImage: Boolean(hasRecentImage),
+        hasRecentGeneratedImage: Boolean(hasRecentGeneratedImage)
+      });
 
       const knownPairs = [
         "XAUUSD", "GOLD", "XAGUSD", "SILVER", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY",
@@ -1038,11 +949,37 @@ module.exports = async function handler(req, res) {
         return tokenQuestion.indexOf(" " + pair + " ") >= 0 ||
           normalizedQuestion.indexOf(pair.replace(/[^A-Z0-9]/g, "")) >= 0;
       });
-      const hasTfInQ = /\b(1m|5m|15m|30m|1h|4h|1d|1w|time\s*frame|timeframe)\b/i.test(question);
+      const hasTfInQ = /\b(1m|5m|15m|30m|1h|4h|1d|1w|1mo|5\s*min(?:ute)?s?|15\s*min(?:ute)?s?|30\s*min(?:ute)?s?|1\s*hour|4\s*hour|daily|weekly|time\s*frame|timeframe)\b/i.test(question);
+
+      // Inherit pair, timeframe & strategy from recent conversation history for follow-ups like "What about 15 minutes?" or "Also send me the photo of the way it goes"
+      let inheritedStrategy = "";
+      let inheritedTf = "";
+      if (safeHistory.length) {
+        const stratRe = /\b(ICT|SMC|price\s*action|breakout|trend\s*following|mean\s*reversion|VWAP|scalp(?:ing)?|swing|order\s*blocks?|FVG|BOS|CHoCH|liquidity)\b/i;
+        const tfHistRe = /\b(1mo|monthly|1month|1w|weekly|1week|1d|daily|1day|4h|4\s*hours?|4-hour|1h|1\s*hour|hourly|30m|30\s*min(?:ute)?s?|15m|15\s*min(?:ute)?s?|5m|5\s*min(?:ute)?s?|1m|1\s*min(?:ute)?)\b/i;
+        for (let hi = safeHistory.length - 1; hi >= 0; hi--) {
+          const hText = String(safeHistory[hi].content || "");
+          if (!quotePair && (routed.isFollowUp || hasTfInQ || routed.wantsChartVisual)) {
+            const hUpper = " " + hText.toUpperCase().replace(/[^A-Z0-9]+/g, " ") + " ";
+            const foundPair = knownPairs.find(function (p) { return hUpper.indexOf(" " + p + " ") >= 0; });
+            if (foundPair) quotePair = foundPair;
+          }
+          if (!inheritedTf && !hasTfInQ && (routed.isFollowUp || routed.wantsChartVisual)) {
+            const tm = hText.match(tfHistRe);
+            if (tm) inheritedTf = tm[1];
+          }
+          if (!inheritedStrategy) {
+            const sm = hText.match(stratRe);
+            if (sm) inheritedStrategy = sm[1].toUpperCase();
+          }
+          if (quotePair && inheritedStrategy && (hasTfInQ || inheritedTf)) break;
+        }
+      }
+
       const asksPrice = /\b(price|quote|trading at|how much is|current value)\b/i.test(question) || (!!quotePair && hasTfInQ);
-      const asksChartTerms = /\b(analy[sz]e|analysis|chart|signal|setup|buy|sell|long|short|trend|direction|entry|technical|market structure|support|resistance|bias|smc|vwap|liquidity|time\s*frame|timeframe)\b/i.test(question);
-      const asksAnalysis = (!image && /\b(photo|picture|image|screenshot|snapshot)\b/i.test(question)) || asksChartTerms || (!!quotePair && hasTfInQ);
-      const asksNews = /\b(news|headline|headlines|other\s+news|what.?s\s+happening|what\s+happened|market\s+update|breaking|cpi|fomc|nfp|ppi|gdp|pmi|retail\s+sales|unemployment|jobless|inflation|rate\s+decision|interest\s+rate|central\s+bank|ecb|boe|boj|rba|boc|snb|powell|lagarde|bailey|ueda|countdown|calendar|economic|forecast|actual|release|tariff|geopolit|oil|opec)\b/i.test(question);
+      const asksChartTerms = /\b(analy[sz]e|analysis|chart|signal|setup|buy|sell|long|short|trend|direction|entry|technical|market structure|support|resistance|bias|smc|ict|vwap|liquidity|time\s*frame|timeframe)\b/i.test(question);
+      const asksAnalysis = (!image && /\b(photo|picture|image|screenshot|snapshot)\b/i.test(question)) || asksChartTerms || (!!quotePair && hasTfInQ) || (routed.category === "trading_analysis" && !!quotePair);
+      const asksNews = routed.requiresNews || /\b(news|headline|headlines|other\s+news|what.?s\s+happening|what\s+happened|market\s+update|breaking|cpi|fomc|nfp|ppi|gdp|pmi|retail\s+sales|unemployment|jobless|inflation|rate\s+decision|interest\s+rate|central\s+bank|ecb|boe|boj|rba|boc|snb|powell|lagarde|bailey|ueda|countdown|calendar|economic|forecast|actual|release|tariff|geopolit|oil|opec)\b/i.test(question);
       const asksAboutAppChart = /\b(my\s+chart|active\s+chart|on\s+my\s+chart|chart\s+tab|my\s+journal|saved\s+signals?)\b/i.test(question);
       if (!quotePair && (asksPrice || (!image && asksAnalysis) || (image && asksAboutAppChart && asksChartTerms)) && safeMarketContext) {
         try {
@@ -1058,18 +995,21 @@ module.exports = async function handler(req, res) {
       let liveCandleContext = "";
       let liveCandleSummary = "";
       let macroContext = "";
+      let resolvedTfPretty = "";
 
       if (asksAnalysis && quotePair) {
-        const tf = /\b(1mo|monthly|1month)\b/i.test(question) ? "1month" :
-          /\b(1w|weekly|1week)\b/i.test(question) ? "1week" :
-          /\b(1m|1 min)\b/i.test(question) ? "1" :
-          /\b(5m|5 min|5-minute|5 minute)\b/i.test(question) ? "5" :
-          /\b(30m|30 min|30-minute|30 minute)\b/i.test(question) ? "30" :
-          /\b(1h|1 hour|hourly)\b/i.test(question) ? "60" :
-          /\b(4h|4 hour|4-hour)\b/i.test(question) ? "240" :
-          /\b(1d|daily|1day)\b/i.test(question) ? "1day" : "15";
+        const tfSource = hasTfInQ ? question : (inheritedTf || question);
+        const tf = /\b(1mo|monthly|1month)\b/i.test(tfSource) ? "1month" :
+          /\b(1w|weekly|1week)\b/i.test(tfSource) ? "1week" :
+          /\b(1m|1 min(?:ute)?)\b/i.test(tfSource) ? "1" :
+          /\b(5m|5 min(?:ute)?s?|5-minute)\b/i.test(tfSource) ? "5" :
+          /\b(30m|30 min(?:ute)?s?|30-minute)\b/i.test(tfSource) ? "30" :
+          /\b(1h|1 hour|hourly)\b/i.test(tfSource) ? "60" :
+          /\b(4h|4 hours?|4-hour)\b/i.test(tfSource) ? "240" :
+          /\b(1d|daily|1day)\b/i.test(tfSource) ? "1day" : "15";
         const timeframeMs = { "1": 60000, "5": 300000, "15": 900000, "30": 1800000, "60": 3600000, "240": 14400000, "1day": 86400000, "1week": 604800000, "1month": 2592000000 };
         const tfPretty = { "1": "1m", "5": "5m", "15": "15m", "30": "30m", "60": "1h", "240": "4h", "1day": "1D", "1week": "1W", "1month": "1M" }[tf] || tf;
+        resolvedTfPretty = tfPretty;
         const minCandles = tf === "5" || tf === "1" ? 30 : 40;
         try {
           const candleData = await getLiveCandles(quotePair, tf, 120, { autoScan: false });
@@ -1172,18 +1112,22 @@ module.exports = async function handler(req, res) {
         boss1: "You are DAGBO's BOSS1 trading coach. Teach clearly, check reasoning and emphasise risk management.",
         fast: "You are DAGBO's fast assistant. Be direct and concise."
       };
-      const isSimpleQuestion = !image && question.trim().split(/\s+/).length <= 12 &&
-        !/\b(analy[sz]e|analysis|chart|signal|setup|buy|sell|long|short|trend|direction|entry|technical|market structure|support|resistance|bias|compare|difference|explain|teach|steps|how to|how do i|why|calculate|review|journal|news|headline|other|strategy|plan|cpi|fomc|nfp|ppi|ecb|boe|boj|countdown|image|photo|picture|screenshot|snapshot|pic|draw)\b/i.test(question);
-      const answerTokenLimit = isSimpleQuestion ? 140 : 750;
+      const isSimpleQuestion = !image && !routed.complexReasoning && !routed.isFollowUp && question.trim().split(/\s+/).length <= 10 &&
+        !/\b(analy[sz]e|analysis|chart|signal|setup|buy|sell|long|short|trend|direction|entry|technical|market structure|support|resistance|bias|compare|difference|explain|teach|steps|how to|how do i|why|calculate|review|journal|news|headline|other|strategy|plan|cpi|fomc|nfp|ppi|ecb|boe|boj|countdown|image|photo|picture|screenshot|snapshot|pic|draw|code|script|build|create|fix|debug)\b/i.test(question);
+      const answerTokenLimit = isSimpleQuestion ? 220 : (routed.complexReasoning ? 1800 : 1000);
       const imageInstructions = image
-        ? "\nIMAGE INSPECTION MODE: Inspect ONLY the attached image pixels directly first and answer the user's exact question in their preferred language (clear English by default unless they wrote in Pidgin or configured another language). CRITICAL: Never guess or borrow a symbol, timeframe, price, or 'screen right now' claim from background app state unless it is literally legible inside the uploaded image. If it is a general photo, object, person, document, receipt, handwritten note, flyer, UI screenshot, or meme, explain strictly what is visible without forcing trading context. If it IS a trading chart, give a thorough structured technical breakdown (Pair & Timeframe if legible—otherwise ask 'Which pair is this? Which timeframe?', Trend & Structure, Candlestick & Chart Patterns like Double Top/Bottom/Triangles/Wedges/Flags/Engulfing/Pin Bars, Key Support/Resistance & Breakout zones, Indicators/Volume/VWAP/RSI/MACD/Bollinger, plus BOS/CHoCH/OB/FVG/Liquidity if present, and Bias/Invalidation). Highlight faint/hidden details as 'I see hidden: ...'. If too blurry say 'Image too blurry, send clearer one'."
+        ? "\nIMAGE INSPECTION MODE: Inspect ONLY the attached image pixels directly first and answer the user's exact question in their preferred language (clear English by default unless they wrote in Pidgin/Yoruba/Igbo/Hausa or configured another language). CRITICAL: Never guess or borrow a symbol, timeframe, price, or 'screen right now' claim from background app state unless it is literally legible inside the uploaded image. If it is a general photo, object, person, document, receipt, handwritten note, flyer, UI screenshot, or meme, explain strictly what is visible without forcing trading context. If it IS a trading chart, give a thorough structured technical breakdown (Pair & Timeframe if legible—otherwise ask 'Which pair is this? Which timeframe?', Trend & Structure, Candlestick & Chart Patterns like Double Top/Bottom/Triangles/Wedges/Flags/Engulfing/Pin Bars, Key Support/Resistance & Breakout zones, Indicators/Volume/VWAP/RSI/MACD/Bollinger, plus BOS/CHoCH/OB/FVG/Liquidity if present, and Bias/Invalidation). Highlight faint/hidden details as 'I see hidden: ...'. If too blurry say 'Image too blurry, send clearer one'."
         : "";
       const questionGuidance = buildDumQuestionGuidance(question);
       const systemPrompt = buildDumSystemPrompt(safeName, selectedTask, safeMemory) +
+        "\nROUTED CATEGORY: " + routed.category +
+        "\nDETECTED LANGUAGE: " + routed.detectedLanguage +
+        (inheritedStrategy ? "\nINHERITED STRATEGY CONTEXT: " + inheritedStrategy : "") +
+        (quotePair ? "\nRESOLVED PAIR CONTEXT: " + quotePair : "") +
         "\nINTENT: " + questionGuidance.intent +
         "\nQUESTION GUIDANCE: " + questionGuidance.guidance +
         imageInstructions + "\n" +
-        (taskInstructions[selectedTask] || "Help the user with clear, accurate answers, chart control guidance and market education.");
+        (taskInstructions[selectedTask] || "Help the user with clear, accurate answers, coding help, chart control guidance and market education.");
 
       const liveClock = formatCurrentTime(requestNow);
       const liveForex = formatForexStatus(getForexMarketStatus(requestNow));
@@ -1200,7 +1144,7 @@ module.exports = async function handler(req, res) {
         .concat(safeHistory)
         .concat([{ role: "user", content: userContent }]);
 
-      const configured = getConfiguredAIProviders(reqBodyGeminiKey);
+      const configured = getConfiguredAIProviders();
       const primary = chooseAIProvider(selectedTask);
       const nowMs = Date.now();
       const providerOrder = image
@@ -1210,13 +1154,13 @@ module.exports = async function handler(req, res) {
         : getAIProviderOrder(primary, configured);
 
       let result = null;
-      const aiDeadline = Date.now() + (image ? 22000 : 18000);
+      const aiDeadline = Date.now() + (image ? 26000 : 22000);
       for (const providerName of providerOrder) {
         const remainingMs = aiDeadline - Date.now();
         if (remainingMs < 900) break;
         try {
-          const perProviderCap = image ? 13000 : 10000;
-          result = await callAIProvider(providerName, messages, answerTokenLimit, Math.min(perProviderCap, remainingMs - 250), image, reqBodyGeminiKey);
+          const perProviderCap = image ? 16000 : 14000;
+          result = await callAIProvider(providerName, messages, answerTokenLimit, Math.min(perProviderCap, remainingMs - 250), image);
           lastAIError = "";
           break;
         } catch (error) {
@@ -1318,12 +1262,20 @@ module.exports = async function handler(req, res) {
         } catch (_) {}
       }
 
+      const wantsChartAttachment = !image && !!quotePair && (routed.wantsChartVisual || /\b(send|show|give|include|attach|also)\b.*\b(photo|picture|pic|image|chart|diagram|visual)\b/i.test(question));
       return res.status(200).json({
         success: true,
         answer: result.answer,
         task: selectedTask,
+        routedCategory: routed.category,
+        detectedLanguage: routed.detectedLanguage,
         provider: result.provider,
-        model: result.model
+        model: result.model,
+        chartSpec: wantsChartAttachment ? {
+          pair: quotePair,
+          tf: resolvedTfPretty || "15m",
+          style: inheritedStrategy || "AUTO"
+        } : null
       });
     }
 

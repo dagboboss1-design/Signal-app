@@ -500,13 +500,12 @@ async function runTests() {
       await alertMonitor.evaluateSyncedAlertsForMarket("XAUUSD", 2705, "BUY");
       assert.ok(waSentCalls.some(c => c.url.includes("api.callmebot.com") && c.url.includes("XAUUSD")));
 
-      // Verify UI & Firebase sync integration presence
+      // Verify UI & local browser persistence integration presence
       const settingsHtml = fs.readFileSync(path.join(__dirname, "..", "settings.html"), "utf8");
       assert.ok(settingsHtml.includes("id=\"whatsappCard\"") && settingsHtml.includes("id=\"inWaPhone\""));
+      assert.ok(settingsHtml.includes("id=\"btnExportBackup\"") && settingsHtml.includes("id=\"inImportBackup\""));
       const appControlSrc = fs.readFileSync(path.join(__dirname, "..", "dagbo-app-control.js"), "utf8");
       assert.ok(appControlSrc.includes("syncWhatsAppConnection") && appControlSrc.includes("https://wa.me/"));
-      const rulesSrc = fs.readFileSync(path.join(__dirname, "..", "firestore.rules"), "utf8");
-      assert.ok(rulesSrc.includes("'whatsappPhone'") && rulesSrc.includes("'whatsappEnabled'"));
 
       await whatsapp.disconnectSubscriber(devId);
     }
@@ -540,6 +539,62 @@ async function runTests() {
 
       const serverSrc = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
       assert.ok(serverSrc.includes("entity.parse.failed") && serverSrc.includes("unhandledRejection"), "server.js must handle malformed JSON and unhandledRejection");
+
+      // Trade Replay visibility & DUM Chat Reply UI checks
+      const navSrc = fs.readFileSync(path.join(__dirname, "..", "navigation.js"), "utf8");
+      const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+      const chartHtml = fs.readFileSync(path.join(__dirname, "..", "chart.html"), "utf8");
+      const replayHtml = fs.readFileSync(path.join(__dirname, "..", "replay.html"), "utf8");
+      const aiHtml = fs.readFileSync(path.join(__dirname, "..", "ai.html"), "utf8");
+      assert.ok(navSrc.includes("replay.html"), "navigation.js must include Trade Replay link");
+      assert.ok(indexHtml.includes("replay.html"), "index.html must include Trade Replay link");
+      assert.ok(chartHtml.includes("replay.html"), "chart.html must include Replay link");
+      assert.ok(replayHtml.includes("navigation.js"), "replay.html must load navigation.js");
+      assert.ok(aiHtml.includes("id=\"dumReplyBar\"") && aiHtml.includes("setReplyTarget"), "ai.html must provide message Reply bar and handler");
+      assert.ok(aiHtml.includes("speakDumText") && settingsHtml.includes("speakDumText"), "ai.html and settings.html must share DagboAppControl voice playback");
+
+      // Verify DUM Voice engine via vm context
+      const vm = require("vm");
+      const appCtrlSrc = fs.readFileSync(path.join(__dirname, "..", "dagbo-app-control.js"), "utf8");
+      const mockStorage = new Map();
+      const mockWin = {
+        addEventListener: () => {},
+        localStorage: {
+          getItem: (k) => (mockStorage.has(k) ? mockStorage.get(k) : null),
+          setItem: (k, v) => mockStorage.set(k, String(v))
+        }
+      };
+      mockWin.window = mockWin;
+      vm.runInNewContext(appCtrlSrc, {
+        window: mockWin,
+        localStorage: mockWin.localStorage,
+        document: undefined,
+        setInterval: () => 0,
+        clearInterval: () => {},
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        console
+      });
+      const ctrlApi = mockWin.DagboAppControl;
+      assert.ok(ctrlApi && typeof ctrlApi.resolveDumSpeechParams === "function");
+      const pMale = ctrlApi.resolveDumSpeechParams({ dumVoice: "male", dumVoiceSpeed: 1, dumVoicePitch: 1, language: "en" });
+      const pFemale = ctrlApi.resolveDumSpeechParams({ dumVoice: "female", dumVoiceSpeed: 1, dumVoicePitch: 1, language: "en" });
+      const pCalm = ctrlApi.resolveDumSpeechParams({ dumVoice: "calm", dumVoiceSpeed: 1.15, dumVoicePitch: 1, language: "pidgin" });
+      assert.ok(pMale.pitch < pFemale.pitch, "Male voice pitch must be lower than Female voice pitch");
+      assert.ok(pCalm.rate > 0.86, "Custom speed slider must scale preset rate cleanly");
+      const androidVoices = [
+        { name: "English United States 1", lang: "en-US" },
+        { name: "English United Kingdom 2", lang: "en-GB" },
+        { name: "English Nigeria", lang: "en-NG" }
+      ];
+      const vPidgin = ctrlApi.pickDumSpeechVoice("pidgin", "en-NG", androidVoices);
+      const vMale = ctrlApi.pickDumSpeechVoice("male", "en-NG", androidVoices);
+      const vFemale = ctrlApi.pickDumSpeechVoice("female", "en-NG", androidVoices);
+      assert.equal(vPidgin.lang, "en-NG", "Pidgin voice must select Nigerian English voice when installed");
+      assert.notEqual(vMale.name, vFemale.name, "Male and Female fallback modes must pick distinct voices on multi-voice devices");
+      const spoken = ctrlApi.formatDumSpeechText("**XAUUSD BUY** `2650`\n# Entry Plan\n```js\nconst x=1;\n```\nhttps://example.com");
+      assert.equal(spoken.includes("**"), false);
+      assert.equal(spoken.includes("https://"), false);
     }
 
     // Cleanup test Redis keys cleanly
