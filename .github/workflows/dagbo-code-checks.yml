@@ -29,3 +29,5 @@ jobs:
         run: node tests/market-hours.test.js
       - name: Evaluate DUM brain with 1,000 questions
         run: node tests/dum-brain.test.js
+      - name: Test dynamic market intelligence and NO TRADE gates
+        run: node tests/dynamic-market-intelligence.test.js

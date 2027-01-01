@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050505"><title>Market Intelligence · DAGBO SIGNAL</title><link rel="stylesheet" href="dagbo.css"></head>
+<body><main class="dg-page" style="max-width:760px;margin:0 auto;padding:72px 14px 40px">
+<header style="margin-bottom:18px"><div class="dg-muted" style="font-size:11px;letter-spacing:.12em">DAGBO SIGNAL / INTELLIGENCE</div><h1 style="font-size:25px;margin:5px 0">Dynamic Market Intelligence</h1><p class="dg-muted" style="font-size:13px;line-height:1.5">Measures live market conditions against verified historical outcomes. Missing evidence means NO TRADE.</p></header>
+<section class="dg-card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+<label style="flex:1;min-width:130px;font-size:12px">Market<select id="miPair" class="dg-input" style="display:block;width:100%;margin-top:5px"><option>XAUUSD</option><option>XAGUSD</option><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>GBPJPY</option><option>AUDUSD</option><option>USDCHF</option><option>USDCAD</option><option>NZDUSD</option><option>EURJPY</option><option>EURGBP</option><option>US30</option><option>US100</option><option>US500</option><option>BTCUSD</option><option>ETHUSD</option></select></label>
+<label style="flex:1;min-width:100px;font-size:12px">Timeframe<select id="miTf" class="dg-input" style="display:block;width:100%;margin-top:5px"><option value="5">5m</option><option value="15" selected>15m</option><option value="30">30m</option><option value="60">1H</option><option value="240">4H</option><option value="1day">1D</option></select></label>
+<button id="miRun" class="dg-btn" type="button">Analyse market</button></section>
+<section id="miResult" class="dg-card" style="margin-top:12px"><strong>Ready to analyse</strong><p class="dg-muted" style="font-size:12px">Select a market and timeframe. No probability will be displayed until enough comparable, verified trade outcomes exist.</p></section>
+<section class="dg-card" style="margin-top:12px"><strong>10 measurement layers</strong><div id="miLayers" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px"></div></section>
+<p class="dg-muted" style="font-size:11px;line-height:1.5;margin-top:12px">Historical win rate is not a forecast guarantee. This first engine version is read-only and fail-closed: cross-market, verified news-reaction and broker execution telemetry must be connected before a setup can pass all gates.</p>
+</main>
+<script src="navigation.js"></script><script>
+(function(){
+ const names=[["temporal","Temporal intelligence"],["regime","Market regime"],["priceAction","Price action"],["volatility","Volatility"],["momentum","Momentum"],["crossMarket","Cross-market"],["news","News intelligence"],["execution","Execution quality"],["historical","Historical validation"],["risk","Adaptive risk"]];
+ const $=id=>document.getElementById(id);
+ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+ $("miLayers").innerHTML=names.map(x=>'<div style="padding:10px;border:1px solid var(--dg-line);border-radius:10px"><div style="font-size:12px;font-weight:700">'+x[1]+'</div><div class="dg-muted" id="layer-'+x[0]+'" style="font-size:11px;margin-top:4px">Not checked</div></div>').join("");
+ $("miRun").addEventListener("click",async function(){
+  const pair=$("miPair").value,tf=$("miTf").value,button=$("miRun");
+  button.disabled=true;button.textContent="Analysing…";
+  $("miResult").innerHTML='<strong>Checking live candles and historical evidence…</strong>';
+  names.forEach(x=>$("layer-"+x[0]).textContent="Checking");
+  try{
+   const response=await fetch("/api/market-intelligence?pair="+encodeURIComponent(pair)+"&tf="+encodeURIComponent(tf),{cache:"no-store"});
+   const data=await response.json();
+   if(!response.ok||!data.success)throw new Error(data.reason||data.error||"Market data unavailable");
+   const r=data.result;
+   $("miResult").innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>'+esc(pair)+' · '+esc(tf)+'</strong><span class="dg-pill dg-pill--open">'+esc(r.status)+'</span></div><div style="font-size:12px;margin-top:8px">Historical matched trades: <b>'+r.sampleCount+'</b> · Probability: <b>'+(r.probability===null?"WITHHELD":(r.probability*100).toFixed(1)+"%")+'</b> · Confidence: <b>'+r.confidence+'%</b></div><p class="dg-muted" style="font-size:12px;margin:8px 0 0">'+esc(r.reason)+'</p>';
+   names.forEach(x=>{const l=r.layers[x[0]];$( "layer-"+x[0]).textContent=l.status+(l.reason?" · "+l.reason:"")+(l.sampleCount!==undefined?" · "+l.sampleCount+"/"+l.required:"");});
+  }catch(e){$("miResult").innerHTML='<strong>NO TRADE · DATA UNAVAILABLE</strong><p class="dg-muted" style="font-size:12px">'+esc(e.message)+'</p>';names.forEach(x=>$("layer-"+x[0]).textContent="Unavailable");}
+  finally{button.disabled=false;button.textContent="Analyse market";}
+ });
+})();
+</script></body></html>

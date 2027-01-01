@@ -2,6 +2,8 @@ const { getRedis } = require("../lib/redis");
 const { configureVapid } = require("../lib/vapid");
 const webpush = require("web-push");
 const crypto = require("crypto");
+const { getLiveCandles, normalizePair, normalizeTf } = require("../lib/live-market-feed");
+const intelligence = require("../lib/dynamic-market-intelligence");
 
 const redis = getRedis();
 const SUBSCRIPTIONS = "dagbo:push:subscriptions";
@@ -86,10 +88,24 @@ module.exports = async function handler(req, res) {
           return res.status(409).json({ error: "An open trade already exists for " + pair + ".", trade: old });
         }
       }
+      let intelligenceConditionKey = null;
+      try {
+        const normalizedPair = normalizePair(pair);
+        const tfMap = { "5m": "5", "15m": "15", "30m": "30", "1h": "60", "4h": "240", "1D": "1day", "1W": "1week" };
+        const tfKey = normalizeTf(tfMap[timeframe] || "15");
+        const market = await getLiveCandles(normalizedPair, tfKey, 140, { autoScan: true });
+        if (market && !market.stale && Array.isArray(market.values)) {
+          const features = intelligence.extractFeatures(market.values, normalizedPair, tfKey, Date.now());
+          if (features.ok) intelligenceConditionKey = intelligence.conditionKey(features);
+        }
+      } catch (intelligenceError) {
+        console.warn("DAGBO intelligence snapshot unavailable at trade open:", intelligenceError.message);
+      }
+
       const tradeId = crypto.randomUUID();
       const trade = {
         id: tradeId, journalTradeId, pair, direction, entry, stopLoss, takeProfit, lotSize, timeframe,
-        status: "OPEN", result: "OPEN", pnl: 0,
+        status: "OPEN", result: "OPEN", pnl: 0, intelligenceConditionKey,
         dateOpened: new Date().toISOString(), dateClosed: null
       };
       await redis.set("dagbo:trade:" + id + ":" + tradeId, JSON.stringify(trade), { ex: 60 * 60 * 24 * 90 });
@@ -122,6 +138,22 @@ module.exports = async function handler(req, res) {
       trade.dateClosed = new Date().toISOString();
       trade.closeReason = "MANUAL";
       await redis.set(key, JSON.stringify(trade), { ex: 60 * 60 * 24 * 90 });
+      if (trade.intelligenceConditionKey && ["WIN", "LOSS"].includes(trade.result)) {
+        try {
+          const tfMap = { "5m": "5", "15m": "15", "30m": "30", "1h": "60", "4h": "240", "1D": "1day", "1W": "1week" };
+          const tfKey = normalizeTf(tfMap[trade.timeframe] || "15");
+          const sampleKey = "dagbo:intel:samples:v1:" + normalizePair(trade.pair) + ":" + tfKey;
+          await redis.lpush(sampleKey, JSON.stringify({
+            conditionKey: trade.intelligenceConditionKey,
+            outcome: trade.result,
+            closedAt: trade.dateClosed,
+            source: "dagbo_journal_closed_trade"
+          }));
+          await redis.ltrim(sampleKey, 0, 9999);
+        } catch (intelligenceError) {
+          console.warn("DAGBO intelligence outcome learning failed:", intelligenceError.message);
+        }
+      }
       return res.status(200).json({ success: true, trade });
     }
 
